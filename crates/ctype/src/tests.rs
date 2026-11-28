@@ -105,7 +105,10 @@ fn cdecl_functions() {
         ),
     );
 
-    assert_cdecl("void initialize(void);", "unsafe extern \"C\" fn initialize () ;");
+    assert_cdecl(
+        "void initialize(void);",
+        "unsafe extern \"C\" fn initialize () ;",
+    );
 
     assert_cdecl(
         "int printf(const char *format, ...);",

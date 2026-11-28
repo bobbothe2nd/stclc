@@ -12,6 +12,7 @@ features = ["stclc"]
 path = "../ctype"
 
 [features]
+std = ["libloading?/std"]
 c_atomic = ["ctype/c_atomic"]
 c_long_double = []
 dynamic-loading = ["dep:libloading"]
