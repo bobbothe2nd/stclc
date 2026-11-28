@@ -1,10 +1,13 @@
 use std::ops::{BitOr, BitOrAssign};
 
 use briny_proc::_proc_macro2::{Delimiter, Group, Literal, Spacing, Span, TokenStream, TokenTree};
-use briny_proc::error;
-use briny_proc::tok::{ident, punct};
+use briny_proc::{
+    error,
+    tok::{ident, punct},
+};
 
 use crate::C_VOID_STR;
+use crate::codegen::decl::Decl;
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Qualifiers {
@@ -104,7 +107,7 @@ impl CType {
                 #[cfg(not(feature = "c_atomic"))]
                 {
                     let _ = inner;
-                    return error!(Span::call_site(), "Rust atomic types are not ABI safe");
+                    error!(Span::call_site(), "Rust atomic types are not ABI safe")
                 }
 
                 #[cfg(feature = "c_atomic")]
@@ -217,7 +220,7 @@ impl CType {
                         params.extend([punct(',', Spacing::Alone, None)]);
                     }
 
-                    params.extend(arg.to_tokens());
+                    params.extend(arg.fmt_arg());
                 }
 
                 if *variadic {
@@ -265,7 +268,7 @@ pub enum CTypeData {
 
     Function {
         ret: Option<Box<CType>>,
-        args: Box<[CType]>,
+        args: Box<[Decl]>,
         variadic: bool,
     },
 }

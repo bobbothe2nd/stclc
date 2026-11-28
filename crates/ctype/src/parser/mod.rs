@@ -1,4 +1,4 @@
-use briny_proc::_proc_macro2::TokenTree;
+use briny_proc::_proc_macro2::{TokenStream, TokenTree};
 
 #[macro_use]
 mod ffi_import;
@@ -21,11 +21,7 @@ impl Parser {
         }
     }
 
-    pub fn remaining(&self) -> impl Iterator<Item = &TokenTree> {
-        self.tokens.iter().skip(self.pos)
-    }
-
-    fn peek(&self) -> Option<&TokenTree> {
+    pub fn peek(&self) -> Option<&TokenTree> {
         self.tokens.get(self.pos)
     }
 
@@ -48,5 +44,24 @@ impl Parser {
 
             _ => false,
         }
+    }
+
+    pub fn eat_punct(&mut self, expected: char) -> bool {
+        match self.peek() {
+            Some(TokenTree::Punct(punct)) if punct.as_char() == expected => {
+                self.pos += 1;
+                true
+            }
+
+            _ => false,
+        }
+    }
+
+    pub fn error(&self, msg: &str) -> TokenStream {
+        briny_proc::error!(self.tokens[self.pos].span(), "{msg}")
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.pos == self.tokens.len()
     }
 }

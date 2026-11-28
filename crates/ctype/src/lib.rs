@@ -3,21 +3,51 @@ mod parser;
 
 const C_VOID_STR: &str = "::core::ffi::c_void";
 
-use briny_proc::_proc_macro2::TokenStream as TokenStream2;
+use briny_proc::{_proc_macro2::TokenStream as TokenStream2, try_stream};
 use proc_macro::TokenStream;
 
 #[proc_macro]
 pub fn ctype(input: TokenStream) -> TokenStream {
-    ctype_internal(input.into()).0.into()
+    ctype_internal(input.into()).into()
 }
 
-fn ctype_internal(input: TokenStream2) -> (TokenStream2, TokenStream2) {
+#[proc_macro]
+pub fn cdecl(input: TokenStream) -> TokenStream {
+    cdecl_internal(input.into()).into()
+}
+
+fn ctype_internal(input: TokenStream2) -> TokenStream2 {
     let mut parser = parser::Parser::new(input.into_iter());
-    let out = match parser.parse_type() {
+    match parser.parse_type() {
         Ok(ty) => ty.to_tokens(),
         Err(e) => e,
-    };
-    (out, parser.remaining().cloned().collect())
+    }
+}
+
+fn cdecl_internal(input: TokenStream2) -> TokenStream2 {
+    let mut parser = parser::Parser::new(input.into_iter());
+    let mut out = TokenStream2::new();
+
+    while parser.peek().is_some() {
+        let decl = try_stream!(parser.parse_declaration());
+        out.extend(decl.to_tokens());
+
+        if !parser.eat_punct(';') {
+            if parser.peek().is_some() {
+                return parser.error("expected `;` after declaration");
+            }
+            break;
+        }
+    }
+
+    if !parser.is_empty() {
+        return parser.error(&format!(
+            "unexpected tokens starting at `{}`",
+            parser.peek().unwrap()
+        ));
+    }
+
+    out
 }
 
 /// ```rust
