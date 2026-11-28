@@ -53,7 +53,7 @@ fn ctype_prim() {
     ];
 
     for prim in primitives.iter().zip(expected) {
-        let parsed = ctype_internal(prim.0.parse().unwrap()).to_string();
+        let parsed = ctype_internal(prim.0.parse().unwrap()).0.to_string();
         assert_eq!(parsed, prim.1);
     }
 }

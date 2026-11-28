@@ -1,4 +1,4 @@
-use briny_proc::_proc_macro2::{TokenStream, TokenTree};
+use briny_proc::_proc_macro2::TokenTree;
 
 #[macro_use]
 mod ffi_import;
@@ -11,11 +11,18 @@ pub struct Parser {
 }
 
 impl Parser {
-    pub fn new(input: TokenStream) -> Self {
+    pub fn new<I>(input: I) -> Self
+    where
+        I: Iterator<Item = TokenTree>,
+    {
         Self {
-            tokens: input.into_iter().collect(),
+            tokens: input.collect(),
             pos: 0,
         }
+    }
+
+    pub fn remaining(&self) -> impl Iterator<Item = &TokenTree> {
+        self.tokens.iter().skip(self.pos)
     }
 
     fn peek(&self) -> Option<&TokenTree> {

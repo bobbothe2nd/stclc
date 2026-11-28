@@ -8,14 +8,16 @@ use proc_macro::TokenStream;
 
 #[proc_macro]
 pub fn ctype(input: TokenStream) -> TokenStream {
-    ctype_internal(input.into()).into()
+    ctype_internal(input.into()).0.into()
 }
 
-fn ctype_internal(input: TokenStream2) -> TokenStream2 {
-    match parser::Parser::new(input).parse_type() {
+fn ctype_internal(input: TokenStream2) -> (TokenStream2, TokenStream2) {
+    let mut parser = parser::Parser::new(input.into_iter());
+    let out = match parser.parse_type() {
         Ok(ty) => ty.to_tokens(),
         Err(e) => e,
-    }
+    };
+    (out, parser.remaining().cloned().collect())
 }
 
 /// ```rust

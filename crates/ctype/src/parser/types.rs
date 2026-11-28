@@ -56,7 +56,7 @@ impl Parser {
                     _ => unreachable!(),
                 };
 
-                let inner = Parser::new(group.stream()).parse_type()?;
+                let inner = Parser::new(group.stream().into_iter()).parse_type()?;
 
                 return Ok(CType::new(
                     Qualifiers::default(),
@@ -148,7 +148,7 @@ impl Parser {
                 _ => unreachable!(),
             };
 
-            let mut inner = Self::new(group.stream());
+            let mut inner = Self::new(group.stream().into_iter());
             derived = inner.parse_declarator_ops()?;
 
             if inner.pos != inner.tokens.len() {
@@ -241,7 +241,7 @@ fn parse_arguments(input: TokenStream) -> Result<(Box<[CType]>, bool), TokenStre
                     return Err(error!(token.span(), "empty function argument"));
                 }
 
-                args.push(Parser::new(current).parse_type()?);
+                args.push(Parser::new(current.into_iter()).parse_type()?);
                 current = TokenStream::new();
             }
 
@@ -259,7 +259,7 @@ fn parse_arguments(input: TokenStream) -> Result<(Box<[CType]>, bool), TokenStre
         if s == "..." {
             variadic = true;
         } else {
-            args.push(Parser::new(current).parse_type()?);
+            args.push(Parser::new(current.into_iter()).parse_type()?);
         }
     }
 
