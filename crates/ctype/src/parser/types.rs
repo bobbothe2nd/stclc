@@ -55,7 +55,8 @@ impl Parser {
             match word.as_str() {
                 "signed" | "unsigned" | "short" | "long" | "void" | "char" | "int" | "float"
                 | "double" | "uint8_t" | "uint16_t" | "uint32_t" | "uint64_t" | "int8_t"
-                | "int16_t" | "int32_t" | "int64_t" | "uintptr_t" | "intptr_t" | "_Bool" => {
+                | "int16_t" | "int32_t" | "int64_t" | "uintptr_t" | "intptr_t" | "_Bool"
+                | "size_t" | "ssize_t" | "ptrdiff_t" => {
                     words.push(word);
                     self.pos += 1;
                 }
