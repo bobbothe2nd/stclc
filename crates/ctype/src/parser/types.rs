@@ -47,6 +47,31 @@ impl Parser {
     }
 
     fn parse_base_type(&mut self) -> Result<CType, TokenStream> {
+        if self.eat_ident("_Atomic") {
+            if let Some(TokenTree::Group(group)) = self.peek()
+                && group.delimiter() == Delimiter::Parenthesis
+            {
+                let group = match self.next().unwrap() {
+                    TokenTree::Group(g) => g,
+                    _ => unreachable!(),
+                };
+
+                let inner = Parser::new(group.stream()).parse_type()?;
+
+                return Ok(CType::new(
+                    Qualifiers::default(),
+                    CTypeData::Atomic(Box::new(inner)),
+                ));
+            }
+
+            let base = self.parse_base_type()?;
+
+            return Ok(CType::new(
+                Qualifiers::default(),
+                CTypeData::Atomic(Box::new(base)),
+            ));
+        }
+
         let mut words = Vec::new();
 
         while let Some(TokenTree::Ident(id)) = self.peek() {

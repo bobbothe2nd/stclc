@@ -13,7 +13,7 @@
 [x] const
 [x] volatile
 [x] restrict
-[ ] \_Atomic
+[x] \_Atomic
 
 ## Declarators
 

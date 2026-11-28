@@ -38,3 +38,9 @@ type Ptr2 = ctype!(volatile int*);
 type Ptr3 = ctype!(int * restrict);
 
 type Cbool = ctype!(_Bool);
+
+type AtomicI32 = ctype!(_Atomic int32_t);
+type AtomicI32Ptr = ctype!(_Atomic int32_t*);
+type AtomicFuncPtrPtr = ctype!(_Atomic(int32_t (*)(int32_t)));
+#[cfg(feature = "stclc")]
+type AtomicInt = ctype!(_Atomic int);
