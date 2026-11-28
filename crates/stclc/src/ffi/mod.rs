@@ -11,8 +11,8 @@ macro_rules! type_alias {
     }
 }
 
-mod atomic;
-pub use atomic::*;
+#[cfg(feature = "c_atomic")]
+pub mod atomic;
 
 mod prim;
 pub use prim::*;
@@ -20,4 +20,4 @@ pub use prim::*;
 mod layout;
 mod support;
 
-pub use core::ffi::{CStr, FromBytesUntilNulError, FromBytesWithNulError, VaList, c_str, c_void};
+pub use core::ffi::c_void;

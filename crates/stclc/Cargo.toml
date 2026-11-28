@@ -9,4 +9,6 @@ features = ["stclc"]
 path = "../ctype"
 
 [features]
-dynamic-loading = ["ctype/dynamic"]
+c_atomic = ["ctype/c_atomic"]
+c_long_double = []
+dynamic-loading = []

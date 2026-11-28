@@ -39,8 +39,11 @@ type Ptr3 = ctype!(int * restrict);
 
 type Cbool = ctype!(_Bool);
 
+#[cfg(feature = "c_atomic")]
 type AtomicI32 = ctype!(_Atomic int32_t);
+#[cfg(feature = "c_atomic")]
 type AtomicI32Ptr = ctype!(_Atomic int32_t*);
+#[cfg(feature = "c_atomic")]
 type AtomicFuncPtrPtr = ctype!(_Atomic(int32_t (*)(int32_t)));
-#[cfg(feature = "stclc")]
+#[cfg(all(feature = "stclc", feature = "c_atomic"))]
 type AtomicInt = ctype!(_Atomic int);

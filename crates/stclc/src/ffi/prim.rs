@@ -25,6 +25,8 @@ type_alias!(c_intptr_t = isize);
 
 type_alias!(c_float = f32);
 type_alias!(c_double = c_double_definition::c_double);
+
+#[cfg(feature = "c_long_double")]
 type_alias!(c_long_double = c_long_double_definition::c_long_double);
 
 mod c_char_definition {
@@ -171,6 +173,7 @@ mod c_double_definition {
     }
 }
 
+#[cfg(feature = "c_long_double")]
 mod c_long_double_definition {
     // TODO: find actual `long double` definitions
     cfg_select! {

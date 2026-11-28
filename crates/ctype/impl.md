@@ -3,10 +3,10 @@
 ## Primitive types
 
 [x] All signed and unsigned integer combinations
-[x] char variants
+[ ] char variants
 [x] float and double
 [x] void and \_Bool
-[ ] long double handling
+[x] long double handling
 
 ## Qualifiers
 
@@ -14,6 +14,7 @@
 [x] volatile
 [x] restrict
 [x] \_Atomic
+[ ] \_Complex
 
 ## Declarators
 
@@ -36,3 +37,5 @@
 [x] Incomplete arrays
 [x] Null function pointers
 [ ] Calling conventions
+[ ] \_BitInt
+[ ] \_Decimal* float variants

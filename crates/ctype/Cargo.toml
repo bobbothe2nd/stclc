@@ -13,5 +13,5 @@ version = "0.1.1"
 path = "../stclc"
 
 [features]
+c_atomic = ["stclc/c_atomic"]
 stclc = []
-dynamic = []

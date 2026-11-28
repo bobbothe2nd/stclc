@@ -33,10 +33,13 @@ macro_rules! match_spelling {
 
             "float" => concat!("::", $ffi_crate, "::ffi::c_float"),
             "double" => concat!("::", $ffi_crate, "::ffi::c_double"),
+            "long double" => concat!("::", $ffi_crate, "::ffi::c_long_double"),
 
             "size_t" => concat!("::", $ffi_crate, "::ffi::c_size_t"),
             "ssize_t" => concat!("::", $ffi_crate, "::ffi::c_ssize_t"),
             "ptrdiff_t" => concat!("::", $ffi_crate, "::ffi::c_ptrdiff_t"),
+            "uintptr_t" => concat!("::", $ffi_crate, "::ffi::c_uintrptr_t"),
+            "intptr_t" => concat!("::", $ffi_crate, "::ffi::c_intrptr_t"),
 
             "uint8_t" => "::core::primitive::u8",
             "uint16_t" => "::core::primitive::u16",
@@ -46,8 +49,6 @@ macro_rules! match_spelling {
             "int16_t" => "::core::primitive::i16",
             "int32_t" => "::core::primitive::i32",
             "int64_t" => "::core::primitive::i64",
-            "uintptr_t" => "::core::primitive::usize",
-            "intptr_t" => "::core::primitive::isize",
 
             spelling => spelling,
         }
