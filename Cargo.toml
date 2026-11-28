@@ -1,0 +1,6 @@
+[workspace]
+members = [
+    "crates/stclc",
+    "crates/ctype",
+]
+resolver = "3"
