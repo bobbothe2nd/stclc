@@ -77,9 +77,7 @@ impl CType {
 
                     out.extend(pointee.to_tokens());
 
-                    out.extend([
-                        punct('>', Spacing::Alone, None),
-                    ]);
+                    out.extend([punct('>', Spacing::Alone, None)]);
                 } else {
                     out.extend([punct('*', Spacing::Alone, None)]);
 
@@ -112,7 +110,7 @@ impl CType {
                     } else {
                         "mut"
                     };
-                    
+
                     out.extend([ident(qualifier, Span::call_site())]);
 
                     out.extend(data.to_tokens());

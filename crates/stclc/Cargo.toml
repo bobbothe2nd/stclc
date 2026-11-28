@@ -3,5 +3,10 @@ name = "stclc"
 version = "0.1.0"
 edition = "2024"
 
-[dependencies]
-ctype = { version = "0.1.0", path = "../ctype" }
+[dependencies.ctype]
+version = "0.1.0"
+features = ["stclc"]
+path = "../ctype"
+
+[features]
+dynamic-loading = ["ctype/dynamic"]

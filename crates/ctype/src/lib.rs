@@ -12,7 +12,7 @@ pub fn ctype(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 }
 
 /// ```rust
-#[doc = include_str!("doc/doctests.txt")]
+#[doc = include_str!("../docs/doctests.txt")]
 /// ```
 #[expect(dead_code)]
 fn doctests() {}

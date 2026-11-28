@@ -6,5 +6,12 @@ edition = "2024"
 [lib]
 proc-macro = true
 
-[dependencies]
-briny-proc = "0.1.1"
+[dependencies.briny-proc]
+version = "0.1.1"
+
+[dev-dependencies.stclc]
+path = "../stclc"
+
+[features]
+stclc = []
+dynamic = []

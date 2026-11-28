@@ -1,5 +1,8 @@
 use briny_proc::_proc_macro2::{TokenStream, TokenTree};
 
+#[macro_use]
+mod ffi_import;
+
 mod types;
 
 pub struct Parser {

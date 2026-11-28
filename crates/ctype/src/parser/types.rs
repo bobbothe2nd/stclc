@@ -70,46 +70,10 @@ impl Parser {
 
         let spelling = words.join(" ");
 
-        let rust = match spelling.as_str() {
-            "void" => C_VOID_STR,
-
-            "char" => "::core::ffi::c_char",
-            "signed char" => "::core::ffi::c_schar",
-            "unsigned char" | "_Bool" => "::core::ffi::c_uchar",
-
-            "short" | "short int" | "signed short" | "signed short int" => "::core::ffi::c_short",
-
-            "unsigned short" | "unsigned short int" => "::core::ffi::c_ushort",
-
-            "int" | "signed" | "signed int" => "::core::ffi::c_int",
-
-            "unsigned" | "unsigned int" => "::core::ffi::c_uint",
-
-            "long" | "long int" | "signed long" | "signed long int" => "::core::ffi::c_long",
-
-            "unsigned long" | "unsigned long int" => "::core::ffi::c_ulong",
-
-            "long long" | "long long int" | "signed long long" | "signed long long int" => {
-                "::core::ffi::c_longlong"
-            }
-
-            "unsigned long long" | "unsigned long long int" => "::core::ffi::c_ulonglong",
-
-            "float" => "::core::ffi::c_float",
-            "double" => "::core::ffi::c_double",
-
-            "uint8_t" => "::core::primitive::u8",
-            "uint16_t" => "::core::primitive::u16",
-            "uint32_t" => "::core::primitive::u32",
-            "uint64_t" => "::core::primitive::u64",
-            "int8_t" => "::core::primitive::i8",
-            "int16_t" => "::core::primitive::i16",
-            "int32_t" => "::core::primitive::i32",
-            "int64_t" => "::core::primitive::i64",
-            "uintptr_t" => "::core::primitive::usize",
-            "intptr_t" => "::core::primitive::isize",
-
-            spelling => spelling,
+        let rust = if cfg!(feature = "stclc") {
+            match_spelling!("stclc" spelling)
+        } else {
+            match_spelling!("core" spelling)
         };
 
         Ok(CType::new(

@@ -18,7 +18,7 @@ type Variadic = ctype!(void * (int, ...));
 
 type FuncPtrPtr = ctype!(int (**)(int, int));
 
-type Func0 = ctype!(void (void));
+type Func0 = ctype!(void(void));
 type Func1 = ctype!(void (*)(void));
 type Func2 = ctype!(void * (*[3])(void));
 type Func3 = ctype!(int(*(void))[3]);
