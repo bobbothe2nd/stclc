@@ -18,11 +18,14 @@ type_alias!(c_longlong = i64);
 type_alias!(c_ulonglong = u64);
 
 type_alias!(c_size_t = usize);
-type_alias!(c_ptrdiff_t = isize);
 type_alias!(c_ssize_t = isize);
+type_alias!(c_ptrdiff_t = isize);
+type_alias!(c_uintptr_t = usize);
+type_alias!(c_intptr_t = isize);
 
 type_alias!(c_float = f32);
 type_alias!(c_double = c_double_definition::c_double);
+type_alias!(c_long_double = c_long_double_definition::c_long_double);
 
 mod c_char_definition {
     cfg_select! {
@@ -164,6 +167,34 @@ mod c_double_definition {
         }
         _ => {
             pub(super) type c_double = f64;
+        }
+    }
+}
+
+mod c_long_double_definition {
+    // TODO: find actual `long double` definitions
+    cfg_select! {
+        // x86 and x86_64 System V ABI
+        all(
+            any(target_arch = "x86", target_arch = "x86_64"),
+            not(windows),
+            not(target_vendor = "apple"),
+        ) => {
+            pub(super) type c_long_double = f80;
+        }
+
+        // AArch64 GNU/Linux ABI
+        all(
+            target_arch = "aarch64",
+            target_os = "linux",
+            target_env = "gnu",
+        ) => {
+            pub(super) type c_long_double = f128;
+        }
+
+        // Default cases where long double equals double
+        _ => {
+            pub(super) type c_long_double = super::c_double;
         }
     }
 }

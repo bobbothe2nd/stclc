@@ -1,13 +1,11 @@
 use crate::ffi::{
-    c_atomic_char, c_atomic_int, c_atomic_long, c_atomic_longlong, c_atomic_ptrdiff_t,
-    c_atomic_schar, c_atomic_short, c_atomic_size_t, c_atomic_ssize_t, c_atomic_uchar,
-    c_atomic_uint, c_atomic_ulong, c_atomic_ulonglong, c_atomic_ushort,
+    c_atomic_char, c_atomic_int, c_atomic_intptr_t, c_atomic_long, c_atomic_longlong, c_atomic_ptrdiff_t, c_atomic_schar, c_atomic_short, c_atomic_size_t, c_atomic_ssize_t, c_atomic_uchar, c_atomic_uint, c_atomic_uintptr_t, c_atomic_ulong, c_atomic_ulonglong, c_atomic_ushort,
 };
 
 const _INTERNAL_ATOMIC: () = {
     use crate::ffi::{
         c_char, c_int, c_long, c_longlong, c_ptrdiff_t, c_schar, c_short, c_size_t, c_ssize_t,
-        c_uchar, c_uint, c_ulong, c_ulonglong, c_ushort,
+        c_uchar, c_uint, c_ulong, c_ulonglong, c_ushort, c_intptr_t, c_uintptr_t,
     };
 
     // size checks
@@ -65,6 +63,10 @@ const _INTERNAL_ATOMIC: () = {
     assert!(align_of::<c_size_t>() == align_of::<c_ssize_t>());
     assert!(align_of::<c_size_t>() == align_of::<c_atomic_ssize_t>());
     assert!(align_of::<c_atomic_size_t>() == align_of::<c_atomic_ssize_t>());
+
+    assert!(align_of::<c_intptr_t>() == align_of::<c_uintptr_t>());
+    assert!(align_of::<c_intptr_t>() == align_of::<c_atomic_intptr_t>());
+    assert!(align_of::<c_atomic_intptr_t>() == align_of::<c_atomic_uintptr_t>());
 
     assert!(align_of::<c_ptrdiff_t>() == align_of::<c_atomic_ptrdiff_t>());
 };
@@ -130,6 +132,10 @@ const _CORE_FFI: () = {
     assert!(align_of::<usize>() == align_of::<isize>());
     assert!(align_of::<usize>() == align_of::<c_atomic_ssize_t>());
     assert!(align_of::<c_atomic_size_t>() == align_of::<c_atomic_ssize_t>());
+
+    assert!(align_of::<isize>() == align_of::<usize>());
+    assert!(align_of::<isize>() == align_of::<c_atomic_intptr_t>());
+    assert!(align_of::<c_atomic_intptr_t>() == align_of::<c_atomic_uintptr_t>());
 
     assert!(align_of::<isize>() == align_of::<c_atomic_ptrdiff_t>());
 };

@@ -127,6 +127,8 @@ impl CType {
                     "::stclc::ffi::c_size_t" => "::stclc::ffi::c_atomic_size_t",
                     "::stclc::ffi::c_ssize_t" => "::stclc::ffi::c_atomic_ssize_t",
                     "::stclc::ffi::c_ptrdiff_t" => "::stclc::ffi::c_atomic_ptrdiff_t",
+                    "::stclc::ffi::c_intptr_t" => "::stclc::ffi::c_atomic_intptr_t",
+                    "::stclc::ffi::c_uintptr_t" => "::stclc::ffi::c_atomic_uintptr_t",
 
                     _ => return error!(Span::call_site(), "unsupported atomic type"),
                 }

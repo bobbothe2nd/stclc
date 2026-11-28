@@ -83,9 +83,13 @@ type_alias!(c_atomic_ulonglong = AtomicU64);
 #[cfg(target_has_atomic = "ptr")]
 type_alias!(c_atomic_size_t = AtomicUsize);
 #[cfg(target_has_atomic = "ptr")]
+type_alias!(c_atomic_ssize_t = AtomicIsize);
+#[cfg(target_has_atomic = "ptr")]
 type_alias!(c_atomic_ptrdiff_t = AtomicIsize);
 #[cfg(target_has_atomic = "ptr")]
-type_alias!(c_atomic_ssize_t = AtomicIsize);
+type_alias!(c_atomic_uintptr_t = AtomicUsize);
+#[cfg(target_has_atomic = "ptr")]
+type_alias!(c_atomic_intptr_t = AtomicIsize);
 
 mod c_char_definition {
     cfg_select! {
