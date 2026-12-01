@@ -1,9 +1,9 @@
 use briny_proc::_proc_macro2::{Delimiter, Group, Ident, Span, TokenStream, TokenTree};
 use briny_proc::error;
 
-use crate::C_VOID_STR;
-use crate::codegen::decl::Decl;
 use crate::{
+    C_VOID_STR,
+    codegen::decl::Decl,
     codegen::types::{CType, CTypeData, Qualifiers},
     parser::Parser,
 };
@@ -29,7 +29,7 @@ impl Parser {
         let (ident, derived) = self.parse_declarator_ops(true)?;
 
         let ident: Result<Ident, TokenStream> =
-            ident.ok_or_else(|| self.error("expected declarator identifier"));
+            ident.ok_or_else(|| self.expect("expected declarator identifier"));
 
         let ctype = apply_declarator_ops(base, derived);
 
@@ -51,11 +51,11 @@ impl Parser {
         let mut q = Qualifiers::default();
 
         loop {
-            if self.eat_ident("const") {
+            if self.ate_ident("const") {
                 q.is_const = true;
-            } else if self.eat_ident("volatile") {
+            } else if self.ate_ident("volatile") {
                 q.is_volatile = true;
-            } else if self.eat_ident("restrict") {
+            } else if self.ate_ident("restrict") {
                 q.is_restrict = true;
             } else {
                 break;
@@ -66,7 +66,7 @@ impl Parser {
     }
 
     fn parse_base_type(&mut self) -> Result<CType, TokenStream> {
-        if self.eat_ident("_Atomic") {
+        if self.ate_ident("_Atomic") {
             if let Some(TokenTree::Group(group)) = self.peek()
                 && group.delimiter() == Delimiter::Parenthesis
             {
@@ -110,7 +110,7 @@ impl Parser {
         }
 
         if words.is_empty() {
-            return Err(self.error("expected C type"));
+            return Err(self.expect("expected C type"));
         }
 
         let spelling = words.join(" ");
@@ -204,7 +204,7 @@ impl Parser {
     ) -> Result<(Option<Ident>, Vec<DerivedType>), TokenStream> {
         let mut pointers = Vec::new();
 
-        while self.peek_is('*') {
+        while self.peek_punct('*') {
             self.next();
             pointers.push(self.parse_qualifiers());
         }

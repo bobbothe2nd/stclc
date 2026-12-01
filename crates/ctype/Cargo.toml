@@ -13,5 +13,8 @@ version = "0.1.1"
 path = "../stclc"
 
 [features]
+default = ["stclc", "dynamic-loading"]
+
 c_atomic = ["stclc/c_atomic"]
 stclc = []
+dynamic-loading = []
