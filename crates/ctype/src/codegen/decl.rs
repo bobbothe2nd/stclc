@@ -41,6 +41,7 @@ impl Decl {
         } = &self.ctype.data
         {
             out.extend([
+                ident("pub", Span::call_site()),
                 ident("unsafe", Span::call_site()),
                 ident("extern", Span::call_site()),
                 TokenTree::Literal(Literal::string("C")),
@@ -83,6 +84,7 @@ impl Decl {
             }
         } else {
             out.extend([
+                ident("pub", Span::call_site()),
                 ident("static", Span::call_site()),
                 ident("mut", Span::call_site()),
                 TokenTree::Ident(name.clone()),
