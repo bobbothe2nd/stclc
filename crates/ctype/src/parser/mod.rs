@@ -1,46 +1,9 @@
-use briny_proc::_proc_macro2::{Delimiter, Group, Ident, Span, TokenStream, TokenTree};
-
-pub mod stclc_meta;
-
-#[cfg(all(feature = "stclc", feature = "dynamic-loading"))]
-pub mod stclc_dyn;
+use briny_proc::_proc_macro2::{
+    Delimiter, Group, Ident, Literal, Punct, Span, TokenStream, TokenTree,
+};
 
 #[cfg(feature = "stclc")]
-pub mod stclc {
-    #[cfg(feature = "dynamic-loading")]
-    use super::stclc_dyn::Func;
-
-    use briny_proc::_proc_macro2::TokenStream;
-
-    #[cfg(feature = "dynamic-loading")]
-    impl super::Parser {
-        pub fn parse_funcs(&mut self) -> Result<Funcs, TokenStream> {
-            let mut funcs = Vec::new();
-
-            while !self.is_empty() {
-                funcs.push(self.parse_func()?);
-            }
-
-            Ok(Funcs(funcs.into_boxed_slice()))
-        }
-    }
-
-    #[cfg(feature = "dynamic-loading")]
-    pub struct Funcs(pub(super) Box<[Func]>);
-
-    #[cfg(feature = "dynamic-loading")]
-    impl Funcs {
-        pub fn to_tokens(&self) -> TokenStream {
-            let mut out = TokenStream::new();
-
-            for func in &self.0 {
-                out.extend(func.to_tokens());
-            }
-
-            out
-        }
-    }
-}
+pub mod stclc;
 
 #[macro_use]
 mod ffi_import;
@@ -75,18 +38,20 @@ impl Parser {
         matches!(self.peek(), Some(TokenTree::Ident(ident)) if ident == expected)
     }
 
-    fn prev(&self) -> Option<TokenTree> {
-        self.tokens.get(self.pos.checked_sub(1)?).cloned()
-    }
-
-    fn prev_ident(&self, expected: &str) -> bool {
-        matches!(self.prev(), Some(TokenTree::Ident(ident)) if ident == expected)
-    }
-
     fn next(&mut self) -> Option<TokenTree> {
         let t = self.tokens.get(self.pos).cloned();
         self.pos += t.is_some() as usize;
         t
+    }
+
+    fn ate_group(&mut self, delimiter: Delimiter) -> bool {
+        match self.peek() {
+            Some(TokenTree::Group(group)) if group.delimiter() == delimiter => {
+                self.pos += 1;
+                true
+            }
+            _ => false,
+        }
     }
 
     fn ate_ident(&mut self, expected: &str) -> bool {
@@ -111,6 +76,21 @@ impl Parser {
         }
     }
 
+    pub fn expect_group(&mut self, delimiter: Delimiter) -> Result<(), TokenStream> {
+        if !self.ate_group(delimiter) {
+            let expected = match delimiter {
+                Delimiter::Brace => "`{ ... }`",
+                Delimiter::Bracket => "`[...]`",
+                Delimiter::Parenthesis => "`(...)`",
+                Delimiter::None => "expected `...`",
+            };
+
+            Err(self.expect(expected))
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn expect_punct(&mut self, expected: char) -> Result<(), TokenStream> {
         if !self.ate_punct(expected) {
             Err(self.expect(&format!("expected {expected}")))
@@ -119,13 +99,23 @@ impl Parser {
         }
     }
 
+    fn eat_lit(&mut self) -> Option<Literal> {
+        match self.peek() {
+            Some(TokenTree::Literal(lit)) => {
+                let lit = lit.clone();
+                self.pos += 1;
+                Some(lit)
+            }
+            _ => None,
+        }
+    }
+
     fn eat_group(&mut self, delimiter: Delimiter) -> Option<Group> {
         match self.peek() {
             Some(TokenTree::Group(group)) if group.delimiter() == delimiter => {
-                match self.next()? {
-                    TokenTree::Group(group) => Some(group),
-                    _ => unreachable!(),
-                }
+                let group = group.clone();
+                self.pos += 1;
+                Some(group)
             }
             _ => None,
         }
@@ -139,6 +129,17 @@ impl Parser {
                 Some(ident)
             }
 
+            _ => None,
+        }
+    }
+
+    fn eat_punct(&mut self, expected: char) -> Option<Punct> {
+        match self.peek() {
+            Some(TokenTree::Punct(punct)) if punct.as_char() == expected => {
+                let punct = punct.clone();
+                self.pos += 1;
+                Some(punct)
+            }
             _ => None,
         }
     }

@@ -16,13 +16,14 @@ pub fn cdecl(input: TokenStream) -> TokenStream {
     cdecl_internal(input.into()).into()
 }
 
+#[cfg(feature = "stclc")]
 #[proc_macro_attribute]
 pub fn stclc(attr: TokenStream, item: TokenStream) -> TokenStream {
     stclc_internal(attr.into(), item.into()).into()
 }
 
 fn ctype_internal(input: TokenStream2) -> TokenStream2 {
-    let mut parser = parser::Parser::new(input.into_iter());
+    let mut parser = parser::Parser::new(input);
     match parser.parse_type() {
         Ok(ty) => ty.to_tokens(),
         Err(e) => e,
@@ -30,7 +31,7 @@ fn ctype_internal(input: TokenStream2) -> TokenStream2 {
 }
 
 fn cdecl_internal(input: TokenStream2) -> TokenStream2 {
-    let mut parser = parser::Parser::new(input.into_iter());
+    let mut parser = parser::Parser::new(input);
     let mut out = TokenStream2::new();
 
     while parser.peek().is_some() {
@@ -55,27 +56,22 @@ fn cdecl_internal(input: TokenStream2) -> TokenStream2 {
     out
 }
 
+#[cfg(feature = "stclc")]
 fn stclc_internal(attr: TokenStream2, item: TokenStream2) -> TokenStream2 {
     let funcs = {
-        #[cfg(feature = "dynamic-loading")]
-        {
-            let mut item_parser = parser::Parser::new(item.into_iter());
+        let mut item_parser = parser::Parser::new(item);
 
-            match item_parser.parse_funcs() {
-                Ok(ty) => ty.to_tokens(),
-                Err(e) => e,
-            }
-        }
-
-        #[cfg(not(feature = "dynamic-loading"))]
-        {
-            item
+        match item_parser.parse_funcs() {
+            Ok(ty) => ty.to_tokens(),
+            Err(e) => e,
         }
     };
 
-    let attr = todo!();
+    let mut attr: TokenStream2 = todo!();
 
-    todo!()
+    attr.extend(funcs);
+
+    attr
 }
 
 /// ```rust
@@ -86,3 +82,6 @@ fn doctests() {}
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(all(test, feature = "stclc"))]
+mod stclc_tests;

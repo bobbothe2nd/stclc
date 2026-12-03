@@ -75,7 +75,7 @@ impl Parser {
                     _ => unreachable!(),
                 };
 
-                let inner = Parser::new(group.stream().into_iter()).parse_type()?;
+                let inner = Parser::new(group.stream()).parse_type()?;
 
                 return Ok(CType::new(
                     Qualifiers::default(),
@@ -151,7 +151,7 @@ impl Parser {
                     _ => unreachable!(),
                 };
 
-                let mut inner = Self::new(group.stream().into_iter());
+                let mut inner = Self::new(group.stream());
 
                 let (inner_ident, inner_derived) = inner.parse_declarator_ops(allow_identifier)?;
 
@@ -288,7 +288,7 @@ fn apply_declarator_ops(base: CType, derived: Vec<DerivedType>) -> CType {
 
 fn parse_arguments(input: TokenStream) -> Result<(Box<[Decl]>, bool), TokenStream> {
     fn parse_parameter_decl(input: TokenStream) -> Result<Decl, TokenStream> {
-        let mut parser = Parser::new(input.into_iter());
+        let mut parser = Parser::new(input);
 
         let base = parser.parse_type_specifiers()?;
         let (ident, derived) = parser.parse_declarator_ops(true)?;

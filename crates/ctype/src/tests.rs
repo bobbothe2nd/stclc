@@ -72,13 +72,13 @@ fn assert_cdecl(input: &str, expected: &str) {
 fn cdecl_objects() {
     assert_cdecl(
         "int value;",
-        concat!("static mut value : ", path_to!("ffi :: c_int"), " ;"),
+        concat!("pub static mut value : ", path_to!("ffi :: c_int"), " ;"),
     );
 
     assert_cdecl(
         "const char *name;",
         concat!(
-            "static mut name : * const ",
+            "pub static mut name : * const ",
             path_to!("ffi :: c_char"),
             " ;"
         ),
@@ -86,7 +86,11 @@ fn cdecl_objects() {
 
     assert_cdecl(
         "int *value;",
-        concat!("static mut value : * mut ", path_to!("ffi :: c_int"), " ;"),
+        concat!(
+            "pub static mut value : * mut ",
+            path_to!("ffi :: c_int"),
+            " ;"
+        ),
     );
 }
 
@@ -95,7 +99,7 @@ fn cdecl_functions() {
     assert_cdecl(
         "int add(int lhs, int rhs);",
         concat!(
-            "unsafe extern \"C\" fn add (lhs : ",
+            "pub unsafe extern \"C\" fn add (lhs : ",
             path_to!("ffi :: c_int"),
             " , rhs : ",
             path_to!("ffi :: c_int"),
@@ -107,13 +111,13 @@ fn cdecl_functions() {
 
     assert_cdecl(
         "void initialize(void);",
-        "unsafe extern \"C\" fn initialize () ;",
+        "pub unsafe extern \"C\" fn initialize () ;",
     );
 
     assert_cdecl(
         "int printf(const char *format, ...);",
         concat!(
-            "unsafe extern \"C\" fn printf (format : * const ",
+            "pub unsafe extern \"C\" fn printf (format : * const ",
             path_to!("ffi :: c_char"),
             " , ...) -> ",
             path_to!("ffi :: c_int"),
@@ -127,7 +131,7 @@ fn cdecl_function_pointers() {
     assert_cdecl(
         "int (*callback)(int);",
         concat!(
-            "static mut callback : :: core :: option :: Option < unsafe extern \"C\" fn (",
+            "pub static mut callback : :: core :: option :: Option < unsafe extern \"C\" fn (",
             path_to!("ffi :: c_int"),
             ") -> ",
             path_to!("ffi :: c_int"),
