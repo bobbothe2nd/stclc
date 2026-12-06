@@ -1,21 +1,32 @@
 mod codegen;
 mod parser;
+use parser::Parser;
 
 const C_VOID_STR: &str = "::core::ffi::c_void";
 
-use briny_proc::{_proc_macro2::TokenStream as TokenStream2, try_stream};
+use briny_proc::{
+    _proc_macro2::{Literal, TokenStream as TokenStream2},
+    try_stream,
+};
 use proc_macro::TokenStream;
 
+/// Convert C declarators to Rust.
 #[proc_macro]
 pub fn ctype(input: TokenStream) -> TokenStream {
     ctype_internal(input.into()).into()
 }
 
+/// Convert C declarations to Rust.
 #[proc_macro]
 pub fn cdecl(input: TokenStream) -> TokenStream {
     cdecl_internal(input.into()).into()
 }
 
+/// Dispatch FFI to dynamically-loaded backends with a stable API.
+///
+/// # Support
+///
+/// `dynamic-loading` doesn't yet support `link_ordinal` or `link(...)` on functions.
 #[cfg(feature = "stclc")]
 #[proc_macro_attribute]
 pub fn stclc(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -23,7 +34,7 @@ pub fn stclc(attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 fn ctype_internal(input: TokenStream2) -> TokenStream2 {
-    let mut parser = parser::Parser::new(input);
+    let mut parser = Parser::new(input);
     match parser.parse_type() {
         Ok(ty) => ty.to_tokens(),
         Err(e) => e,
@@ -31,7 +42,7 @@ fn ctype_internal(input: TokenStream2) -> TokenStream2 {
 }
 
 fn cdecl_internal(input: TokenStream2) -> TokenStream2 {
-    let mut parser = parser::Parser::new(input);
+    let mut parser = Parser::new(input);
     let mut out = TokenStream2::new();
 
     while parser.peek().is_some() {
@@ -58,16 +69,19 @@ fn cdecl_internal(input: TokenStream2) -> TokenStream2 {
 
 #[cfg(feature = "stclc")]
 fn stclc_internal(attr: TokenStream2, item: TokenStream2) -> TokenStream2 {
-    let funcs = {
-        let mut item_parser = parser::Parser::new(item);
-
-        match item_parser.parse_funcs() {
-            Ok(ty) => ty.to_tokens(),
-            Err(e) => e,
-        }
+    let (mut attr, link_name): (TokenStream2, Option<Literal>) = {
+        let mut item_parser = Parser::new(attr);
+        try_stream!(item_parser.parse_stclc_attr())
     };
 
-    let mut attr: TokenStream2 = todo!();
+    let funcs = {
+        let mut item_parser = Parser::new(item);
+
+        match item_parser.parse_funcs(link_name) {
+            Ok(ty) => ty.to_tokens(),
+            Err(e) => return e,
+        }
+    };
 
     attr.extend(funcs);
 

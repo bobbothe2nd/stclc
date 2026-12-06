@@ -44,16 +44,6 @@ impl Parser {
         t
     }
 
-    fn ate_group(&mut self, delimiter: Delimiter) -> bool {
-        match self.peek() {
-            Some(TokenTree::Group(group)) if group.delimiter() == delimiter => {
-                self.pos += 1;
-                true
-            }
-            _ => false,
-        }
-    }
-
     fn ate_ident(&mut self, expected: &str) -> bool {
         match self.peek() {
             Some(TokenTree::Ident(ident)) if ident == expected => {
@@ -76,16 +66,24 @@ impl Parser {
         }
     }
 
-    pub fn expect_group(&mut self, delimiter: Delimiter) -> Result<(), TokenStream> {
-        if !self.ate_group(delimiter) {
+    pub fn expect_group(&mut self, delimiter: Delimiter) -> Result<Group, TokenStream> {
+        if let Some(group) = self.eat_group(delimiter) {
+            Ok(group)
+        } else {
             let expected = match delimiter {
-                Delimiter::Brace => "`{ ... }`",
-                Delimiter::Bracket => "`[...]`",
-                Delimiter::Parenthesis => "`(...)`",
+                Delimiter::Brace => "expected { ... }",
+                Delimiter::Bracket => "expected [...]",
+                Delimiter::Parenthesis => "expected (...)",
                 Delimiter::None => "expected `...`",
             };
 
             Err(self.expect(expected))
+        }
+    }
+
+    pub fn expect_ident(&mut self, expected: &str) -> Result<(), TokenStream> {
+        if !self.ate_ident(expected) {
+            Err(self.expect(&format!("expected {expected}")))
         } else {
             Ok(())
         }

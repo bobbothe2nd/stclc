@@ -3,8 +3,29 @@ use briny_proc::{
     tok::{ident, punct},
 };
 
+pub struct Funcs {
+    pub abi: Literal,
+    pub link_name: Option<Literal>,
+    pub attrs: TokenStream,
+    pub funcs: Box<[Func]>,
+}
+
+impl Funcs {
+    pub fn to_tokens(&self) -> TokenStream {
+        let mut out = TokenStream::new();
+
+        for func in &self.funcs {
+            out.extend(func.to_tokens(self.link_name.as_ref(), self.abi.clone()));
+        }
+
+        out
+    }
+}
+
 pub struct Func {
     pub attrs: TokenStream,
+    pub ffi_attrs: TokenStream,
+    pub safe: Option<Ident>,
     pub link_name: Option<Literal>,
     pub visibility: TokenStream,
     pub prefix: TokenStream,
@@ -16,10 +37,11 @@ pub struct Func {
 }
 
 impl Func {
-    pub fn to_tokens(&self) -> TokenStream {
+    pub fn to_tokens(&self, link_name: Option<&Literal>, abi: Literal) -> TokenStream {
         let mut out = TokenStream::new();
 
         {
+            out.extend(self.attrs.clone());
             out.extend(self.visibility.clone());
             out.extend(self.prefix.clone());
             out.extend([TokenTree::Ident(self.name.clone())]);
@@ -31,6 +53,8 @@ impl Func {
 
         #[cfg(feature = "dynamic-loading")]
         {
+            let _ = link_name;
+
             let mut body = TokenStream::new();
 
             body.extend(self.gen_typ());
@@ -43,19 +67,48 @@ impl Func {
         {
             let mut body = TokenStream::new();
 
-            // extern "C" {
-            //     #[link_name = $name]
-            //     fn __stclc_ffi(...);
+            // fn $name($($args: $arg_ty),*) $(-> $ret)? {
+            //     $(#[link(name = $link_name)])?
+            //     extern $abi {
+            //         #[link_name = $name]
+            //         fn __stclc_ffi($($args: $arg_ty),*);
+            //     }
+            //
+            //     __stclc_ffi($($args),*)
             // }
 
             let mut ffi = TokenStream::new();
 
-            ffi.extend([
-                ident("extern", Span::call_site()),
-                TokenTree::Literal(briny_proc::_proc_macro2::Literal::string("C")),
-            ]);
+            ffi.extend(link_name.map(|lit| TokenTree::Literal(lit.clone())));
+
+            ffi.extend([ident("extern", Span::call_site()), TokenTree::Literal(abi)]);
 
             let mut declaration = TokenStream::new();
+
+            let link_name = self
+                .link_name
+                .as_ref()
+                .cloned()
+                .map(TokenTree::Literal)
+                .unwrap_or(TokenTree::Literal(Literal::string(&self.name.to_string())));
+
+            let mut link_attr = TokenStream::new();
+            link_attr.extend([
+                ident("link_name", Span::call_site()),
+                punct('=', Spacing::Alone, None),
+                link_name,
+            ]);
+
+            declaration.extend([
+                punct('#', Spacing::Alone, None),
+                TokenTree::Group(Group::new(Delimiter::Bracket, link_attr)),
+            ]);
+
+            declaration.extend(self.ffi_attrs.clone());
+
+            if let Some(safe) = &self.safe {
+                declaration.extend([safe.clone()]);
+            }
 
             declaration.extend([
                 ident("fn", Span::call_site()),
@@ -86,6 +139,7 @@ impl Func {
         out
     }
 
+    #[cfg(feature = "dynamic-loading")]
     fn gen_typ(&self) -> TokenStream {
         let mut out = TokenStream::new();
 
