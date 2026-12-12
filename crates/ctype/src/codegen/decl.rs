@@ -1,6 +1,6 @@
 use crate::codegen::types::{CType, CTypeData};
 use briny_proc::{
-    _proc_macro2::{Delimiter, Group, Ident, Literal, Spacing, Span, TokenStream, TokenTree},
+    _proc_macro2::{Delimiter, Group, Ident, Spacing, Span, TokenStream, TokenTree},
     error,
     tok::{ident, punct},
 };
@@ -43,8 +43,6 @@ impl Decl {
             out.extend([
                 ident("pub", Span::call_site()),
                 ident("unsafe", Span::call_site()),
-                ident("extern", Span::call_site()),
-                TokenTree::Literal(Literal::string("C")),
                 ident("fn", Span::call_site()),
                 TokenTree::Ident(name.clone()),
             ]);
