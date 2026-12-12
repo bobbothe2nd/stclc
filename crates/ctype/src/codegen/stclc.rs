@@ -12,7 +12,7 @@ pub struct Funcs {
 
 impl Funcs {
     pub fn to_tokens(&self) -> TokenStream {
-        let mut out = TokenStream::new();
+        let mut out = self.attrs.clone();
 
         for func in &self.funcs {
             out.extend(func.to_tokens(self.link_name.as_ref(), self.abi.clone()));
@@ -31,7 +31,8 @@ pub struct Func {
     pub prefix: TokenStream,
     pub name: Ident,
     pub generics: TokenStream,
-    pub args: Group,
+    pub arg_names: Box<[Ident]>,
+    pub arg_tys: Box<[TokenStream]>,
     pub ret: TokenStream,
     pub where_clause: TokenStream,
 }
@@ -40,13 +41,24 @@ impl Func {
     pub fn to_tokens(&self, link_name: Option<&Literal>, abi: Literal) -> TokenStream {
         let mut out = TokenStream::new();
 
+        let mut args = TokenStream::new();
+        let mut arg_names = TokenStream::new();
+
+        for (name, ty) in self.arg_names.iter().zip(&self.arg_tys) {
+            args.extend([TokenTree::Ident(name.clone()), punct(':', Spacing::Alone, None)]);
+            args.extend(ty.clone());
+            args.extend([punct(',', Spacing::Alone, None)]);
+
+            arg_names.extend([TokenTree::Ident(name.clone()), punct(',', Spacing::Alone, None)]);
+        }
+
         {
             out.extend(self.attrs.clone());
             out.extend(self.visibility.clone());
             out.extend(self.prefix.clone());
             out.extend([TokenTree::Ident(self.name.clone())]);
             out.extend(self.generics.clone());
-            out.extend([TokenTree::Group(self.args.clone())]);
+            out.extend([TokenTree::Group(Group::new(Delimiter::Parenthesis, args.clone()))]);
             out.extend(self.ret.clone());
             out.extend(self.where_clause.clone());
         }
@@ -116,7 +128,7 @@ impl Func {
             ]);
 
             declaration.extend(self.generics.clone());
-            declaration.extend([TokenTree::Group(self.args.clone())]);
+            declaration.extend([TokenTree::Group(Group::new(Delimiter::Parenthesis, args))]);
             declaration.extend(self.ret.clone());
             declaration.extend(self.where_clause.clone());
             declaration.extend([punct(';', Spacing::Alone, None)]);
@@ -129,7 +141,7 @@ impl Func {
 
             let mut call = TokenStream::new();
             call.extend([ident("__stclc_ffi", Span::call_site())]);
-            call.extend([TokenTree::Group(self.args.clone())]);
+            call.extend([TokenTree::Group(Group::new(Delimiter::Parenthesis, arg_names))]);
 
             body.extend([TokenTree::Group(Group::new(Delimiter::Brace, call))]);
 
@@ -152,7 +164,7 @@ impl Func {
 
         out.extend(self.prefix.clone());
         out.extend([TokenTree::Ident(self.name.clone())]);
-        out.extend([TokenTree::Group(self.args.clone())]);
+        out.extend([TokenTree::Group(self.arg_tys.clone())]);
         out.extend(self.ret.clone());
 
         out.extend([punct(';', Spacing::Alone, None)]);

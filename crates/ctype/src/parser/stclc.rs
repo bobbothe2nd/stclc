@@ -1,5 +1,5 @@
 use briny_proc::{
-    _proc_macro2::{Delimiter, Literal, TokenStream, TokenTree},
+    _proc_macro2::{Delimiter, Literal, TokenStream, TokenTree, Ident},
     generics::{extract_angle_group, extract_where_clause},
 };
 
@@ -7,11 +7,6 @@ use crate::{
     codegen::stclc::{Func, Funcs},
     parser::Parser,
 };
-
-// TODO: support safe keyword
-unsafe extern "C" {
-    safe fn abs(input: i32) -> i32;
-}
 
 impl Parser {
     pub fn parse_funcs(&mut self, mut link_name: Option<Literal>) -> Result<Funcs, TokenStream> {
@@ -25,18 +20,18 @@ impl Parser {
             if let Some(TokenTree::Ident(ident)) = attr.stream().into_iter().next() {
                 match ident.to_string().as_str() {
                     "link" => {
-                        let group = self.expect_group(Delimiter::Parenthesis)?.stream();
+                        // TODO: parse #[link(wasm_import_module = "...")] and #[link(kind = "...")]
 
-                        // TODO: parse link attributes
-                        let potential_link_name = group.into_iter().next();
+                        let mut group = Parser::new(self.expect_group(Delimiter::Parenthesis)?.stream());
 
-                        if let Some(TokenTree::Literal(new_link_name)) = potential_link_name {
-                            link_name
-                                .replace(new_link_name)
-                                .ok_or_else(|| self.error("found multiple potential link names"))?;
-                        } else {
-                            //
-                        }
+                        group.expect_ident("name")?;
+                        group.expect_punct('=')?;
+
+                        let new_link_name = group.eat_lit().ok_or_else(|| group.expect("expected link name"))?;
+
+                        link_name
+                            .replace(new_link_name)
+                            .ok_or_else(|| self.error("found multiple potential link names"))?;
                     }
                     _ => attrs.extend([attr]),
                 }
@@ -141,6 +136,7 @@ impl Parser {
         let Some(TokenTree::Group(args)) = self.next() else {
             return Err(self.expect("expected function arguments"));
         };
+        let (arg_names, arg_tys) = extract_args(args.stream())?;
 
         let mut ret = TokenStream::new();
 
@@ -165,7 +161,8 @@ impl Parser {
             prefix,
             name,
             generics,
-            args,
+            arg_names,
+            arg_tys,
             ret,
             where_clause,
         })
@@ -191,4 +188,72 @@ impl Parser {
 
         todo!()
     }
+}
+
+fn extract_args(
+    args: TokenStream,
+) -> Result<(Box<[Ident]>, Box<[TokenStream]>), TokenStream> {
+    let mut arg_names = Vec::new();
+    let mut arg_tys = Vec::new();
+
+    let mut current = TokenStream::new();
+    let mut angle_depth = 0isize;
+
+    for token in args {
+        match &token {
+            TokenTree::Punct(punct) => match punct.as_char() {
+                '<' => angle_depth += 1,
+                '>' => angle_depth -= 1,
+                ',' if angle_depth == 0 => {
+                    if !current.is_empty() {
+                        let (name, ty) = extract_arg(current)?;
+                        arg_names.push(name);
+                        arg_tys.push(ty);
+                    }
+
+                    current = TokenStream::new();
+                    continue;
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+
+        current.extend([token]);
+    }
+
+    if !current.is_empty() {
+        let (name, ty) = extract_arg(current)?;
+
+        arg_names.push(name);
+        arg_tys.push(ty);
+    }
+
+    Ok((arg_names.into_boxed_slice(), arg_tys.into_boxed_slice()))
+}
+
+fn extract_arg(
+    arg: TokenStream,
+) -> Result<(Ident, TokenStream), TokenStream> {
+    let mut iter = arg.into_iter();
+
+    let Some(TokenTree::Ident(name)) = iter.next() else {
+        return Err(TokenStream::new());
+    };
+
+    let Some(TokenTree::Punct(colon)) = iter.next() else {
+        return Err(TokenStream::new());
+    };
+
+    if colon.as_char() != ':' {
+        return Err(TokenStream::new());
+    }
+
+    let ty: TokenStream = iter.collect();
+
+    if ty.is_empty() {
+        return Err(TokenStream::new());
+    }
+
+    Ok((name, ty))
 }

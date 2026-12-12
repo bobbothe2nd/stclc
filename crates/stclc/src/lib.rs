@@ -4,7 +4,6 @@
 extern crate std;
 
 mod link;
-pub mod parse;
 
 /// Synchronization module is an implementation detail
 ///
@@ -15,3 +14,5 @@ pub mod sync;
 ///
 #[doc(hidden)]
 pub mod ffi;
+
+pub use ctype::{cdecl, ctype, stclc};

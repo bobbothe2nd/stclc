@@ -16,7 +16,8 @@ fn basic_function() {
     assert_eq!(func.prefix.to_string(), "fn");
     assert_eq!(func.name.to_string(), "foo");
     assert_eq!(func.generics.to_string(), "");
-    assert_eq!(func.args.to_string(), "()");
+    assert!(func.arg_names.is_empty());
+    assert!(func.arg_tys.is_empty());
     assert_eq!(func.ret.to_string(), "");
     assert_eq!(func.where_clause.to_string(), "");
 }
@@ -69,7 +70,14 @@ fn const_function() {
 fn function_with_arguments() {
     let func = parse_func("fn foo(a: i32, b: bool);").unwrap();
 
-    assert_eq!(func.args.to_string(), "(a : i32 , b : bool)");
+    let mut names = func.arg_names.iter();
+    let mut tys = func.arg_tys.iter();
+
+    assert_eq!(names.next().unwrap().to_string(), "a");
+    assert_eq!(names.next().unwrap().to_string(), "b");
+
+    assert_eq!(tys.next().unwrap().to_string(), "i32");
+    assert_eq!(tys.next().unwrap().to_string(), "bool");
 }
 
 #[test]
@@ -91,9 +99,15 @@ fn generic_function_with_where_clause() {
     let func = parse_func("fn foo<T>(value: T) -> T where T: Clone;").unwrap();
 
     assert_eq!(func.generics.to_string(), "< T >");
-    assert_eq!(func.args.to_string(), "(value : T)");
     assert_eq!(func.ret.to_string(), "-> T");
     assert_eq!(func.where_clause.to_string(), "where T : Clone");
+
+    let mut names = func.arg_names.iter();
+    let mut tys = func.arg_tys.iter();
+
+    assert_eq!(names.next().unwrap().to_string(), "value");
+
+    assert_eq!(tys.next().unwrap().to_string(), "T");
 }
 
 #[test]
@@ -107,9 +121,17 @@ fn complex_function() {
     assert_eq!(func.prefix.to_string(), "unsafe extern \"C\" fn");
     assert_eq!(func.name.to_string(), "foo");
     assert_eq!(func.generics.to_string(), "< T : Clone >");
-    assert_eq!(func.args.to_string(), "(a : T , b : * const T)");
     assert_eq!(func.ret.to_string(), "-> * mut T");
     assert_eq!(func.where_clause.to_string(), "where T : Send");
+
+    let mut names = func.arg_names.iter();
+    let mut tys = func.arg_tys.iter();
+
+    assert_eq!(names.next().unwrap().to_string(), "a");
+    assert_eq!(names.next().unwrap().to_string(), "b");
+
+    assert_eq!(tys.next().unwrap().to_string(), "T");
+    assert_eq!(tys.next().unwrap().to_string(), "* const T");
 }
 
 #[test]

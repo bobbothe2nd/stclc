@@ -99,7 +99,7 @@ fn cdecl_functions() {
     assert_cdecl(
         "int add(int lhs, int rhs);",
         concat!(
-            "pub unsafe extern \"C\" fn add (lhs : ",
+            "pub unsafe fn add (lhs : ",
             path_to!("ffi :: c_int"),
             " , rhs : ",
             path_to!("ffi :: c_int"),
@@ -111,13 +111,13 @@ fn cdecl_functions() {
 
     assert_cdecl(
         "void initialize(void);",
-        "pub unsafe extern \"C\" fn initialize () ;",
+        "pub unsafe fn initialize () ;",
     );
 
     assert_cdecl(
         "int printf(const char *format, ...);",
         concat!(
-            "pub unsafe extern \"C\" fn printf (format : * const ",
+            "pub unsafe fn printf (format : * const ",
             path_to!("ffi :: c_char"),
             " , ...) -> ",
             path_to!("ffi :: c_int"),
