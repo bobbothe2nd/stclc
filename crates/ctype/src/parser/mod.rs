@@ -26,6 +26,12 @@ impl Parser {
         }
     }
 
+    pub fn remaining(&self) -> TokenStream {
+        let mut out = TokenStream::new();
+        out.extend(self.tokens.iter().skip(self.pos).cloned());
+        out
+    }
+
     pub fn peek(&self) -> Option<&TokenTree> {
         self.tokens.get(self.pos)
     }
@@ -71,10 +77,10 @@ impl Parser {
             Ok(group)
         } else {
             let expected = match delimiter {
-                Delimiter::Brace => "expected { ... }",
-                Delimiter::Bracket => "expected [...]",
-                Delimiter::Parenthesis => "expected (...)",
-                Delimiter::None => "expected `...`",
+                Delimiter::Brace => "{ ... }",
+                Delimiter::Bracket => "[...]",
+                Delimiter::Parenthesis => "(...)",
+                Delimiter::None => "`...`",
             };
 
             Err(self.expect(expected))
@@ -83,7 +89,7 @@ impl Parser {
 
     pub fn expect_ident(&mut self, expected: &str) -> Result<(), TokenStream> {
         if !self.ate_ident(expected) {
-            Err(self.expect(&format!("expected {expected}")))
+            Err(self.expect(expected))
         } else {
             Ok(())
         }
@@ -91,7 +97,7 @@ impl Parser {
 
     pub fn expect_punct(&mut self, expected: char) -> Result<(), TokenStream> {
         if !self.ate_punct(expected) {
-            Err(self.expect(&format!("expected {expected}")))
+            Err(self.expect(&format!("{expected}")))
         } else {
             Ok(())
         }
@@ -161,7 +167,7 @@ impl Parser {
 
         briny_proc::error!(
             tok.map(TokenTree::span).unwrap_or_else(Span::call_site),
-            "{msg}{tok_str}"
+            "expected {msg}{tok_str}"
         )
     }
 

@@ -1,46 +1,146 @@
 use briny_proc::{
-    _proc_macro2::{Delimiter, Literal, TokenStream, TokenTree, Ident},
+    _proc_macro2::{Delimiter, Group, Ident, Literal, Span, TokenStream, TokenTree, Spacing},
     generics::{extract_angle_group, extract_where_clause},
+    tok::{ident, is_ident, punct},
 };
 
 use crate::{
-    codegen::stclc::{Func, Funcs},
+    codegen::stclc::{Func, Funcs, SearchHierarchy},
     parser::Parser,
 };
 
 impl Parser {
     pub fn parse_funcs(&mut self, mut link_name: Option<Literal>) -> Result<Funcs, TokenStream> {
+        let mut link_attrs = TokenStream::new();
         let mut attrs = TokenStream::new();
+        let mut has_link_name = false;
 
         while self.peek_punct('#') {
-            attrs.extend(self.eat_punct('#'));
+            let hash = self.eat_punct('#').map(TokenTree::Punct).ok_or_else(|| self.expect("#"))?;
+            let mut attr = Parser::new(self.expect_group(Delimiter::Bracket)?.stream());
 
-            let attr = self.expect_group(Delimiter::Bracket)?;
-
-            if let Some(TokenTree::Ident(ident)) = attr.stream().into_iter().next() {
-                match ident.to_string().as_str() {
+            if let Some(TokenTree::Ident(meta)) = attr.next() {
+                match meta.to_string().as_str() {
                     "link" => {
-                        // TODO: parse #[link(wasm_import_module = "...")] and #[link(kind = "...")]
+                        let original_group = attr.expect_group(Delimiter::Parenthesis)?;
+                        let mut group = Parser::new(original_group.stream());
 
-                        let mut group = Parser::new(self.expect_group(Delimiter::Parenthesis)?.stream());
+                        if group.is_empty() {
+                            return Err(group.expect("non-empty metadata"));
+                        }
 
-                        group.expect_ident("name")?;
-                        group.expect_punct('=')?;
+                        let mut kind = None;
+                        let mut name = None;
 
-                        let new_link_name = group.eat_lit().ok_or_else(|| group.expect("expected link name"))?;
+                        while let Some(meta) = group.next() {
+                            group.expect_punct('=')?;
 
-                        link_name
-                            .replace(new_link_name)
-                            .ok_or_else(|| self.error("found multiple potential link names"))?;
+                            let value =
+                                group.next().ok_or_else(|| group.expect("metadata value"))?;
+
+                            if is_ident(&meta, "name") {
+                                if name.replace(value).is_some() {
+                                    return Err(self.error("found multiple potential link names"));
+                                }
+                            } else if is_ident(&meta, "kind") && kind.replace(value).is_some() {
+                                return Err(self.error("found multiple link kinds"));
+                            }
+
+                            if !group.is_empty() {
+                                group.expect_punct(',')?;
+                            }
+                        }
+
+                        let needs_name = kind.as_ref().is_none_or(|kind| {
+                            matches!(kind.to_string().as_str(), "\"dylib\"" | "\"static\"")
+                        });
+                        if needs_name {
+                            has_link_name = true;
+                        }
+
+                        let had_no_name = name.is_none();
+
+                        if let Some(name) = name {
+                            let TokenTree::Literal(name) = name else {
+                                return Err(self.error("expected link name literal"));
+                            };
+
+                            if let Some(current) = &link_name {
+                                if current.to_string() != name.to_string() {
+                                    return Err(self.error("conflicting link names"));
+                                }
+                            } else {
+                                link_name = Some(name);
+                            }
+                        }
+
+                        if needs_name && had_no_name {
+                            if let Some(name) = &link_name {
+                                let mut stream = original_group.stream();
+
+                                let has_trailing_comma = matches!(
+                                    stream.clone().into_iter().last(),
+                                    Some(TokenTree::Punct(punct)) if punct.as_char() == ','
+                                );
+
+                                if !stream.is_empty() && !has_trailing_comma {
+                                    stream.extend([punct(',', Spacing::Alone, None)]);
+                                }
+
+                                stream.extend([
+                                    ident("name", Span::call_site()),
+                                    punct('=', Spacing::Alone, None),
+                                    TokenTree::Literal(name.clone()),
+                                ]);
+
+                                link_attrs.extend([
+                                    hash,
+                                    TokenTree::Group(Group::new(Delimiter::Bracket, {
+                                        let mut contents = TokenStream::new();
+                                        contents.extend([
+                                            ident("link", Span::call_site()),
+                                            TokenTree::Group(Group::new(Delimiter::Parenthesis, stream)),
+                                        ]);
+                                        contents
+                                    })),
+                                ]);
+                            } else {
+                                link_attrs.extend([
+                                    hash,
+                                    TokenTree::Group(Group::new(Delimiter::Bracket, {
+                                        let mut contents = TokenStream::new();
+                                        contents.extend([
+                                            ident("link", Span::call_site()),
+                                            TokenTree::Group(original_group),
+                                        ]);
+                                        contents
+                                    })),
+                                ]);
+                            }
+                        } else {
+                            link_attrs.extend([
+                                hash,
+                                TokenTree::Group(Group::new(Delimiter::Bracket, {
+                                    let mut contents = TokenStream::new();
+                                    contents.extend([
+                                        ident("link", Span::call_site()),
+                                        TokenTree::Group(original_group),
+                                    ]);
+                                    contents
+                                })),
+                            ]);
+                        }
                     }
-                    _ => attrs.extend([attr]),
+                    _ => attrs.extend(attr.remaining()),
                 }
             } else {
-                attrs.extend([attr]);
+                attrs.extend(attr.remaining());
             }
         }
 
         let mut funcs = Vec::new();
+
+        let _ = self.eat_ident("unsafe");
 
         self.expect_ident("extern")?;
         let abi = match self.peek() {
@@ -50,17 +150,17 @@ impl Parser {
                 abi
             }
             Some(_) => Literal::string("C"),
-            _ => return Err(self.expect("expected ABI")),
+            _ => return Err(self.expect("ABI")),
         };
 
         {
             let ffi = self
                 .eat_group(Delimiter::Brace)
-                .ok_or_else(|| self.expect("expected extern body"))?
+                .ok_or_else(|| self.expect("extern body"))?
                 .stream();
             let mut parser = Parser::new(ffi);
 
-            while !self.is_empty() {
+            while !parser.is_empty() {
                 funcs.push(parser.parse_func()?);
             }
         }
@@ -68,7 +168,9 @@ impl Parser {
         Ok(Funcs {
             abi,
             link_name,
+            link_attrs,
             attrs,
+            has_link_name,
             funcs: funcs.into_boxed_slice(),
         })
     }
@@ -80,21 +182,33 @@ impl Parser {
             let mut link_name = None;
 
             while self.peek_punct('#') {
-                attrs.extend(self.eat_punct('#'));
+                let hash = self.eat_punct('#').map(TokenTree::Punct).ok_or_else(|| self.expect("#"))?;
 
-                let attr = self.expect_group(Delimiter::Bracket)?;
+                let group = self.expect_group(Delimiter::Bracket)?;
+                let mut attr = Parser::new(group.stream());
 
-                if let Some(TokenTree::Ident(ident)) = attr.stream().into_iter().next() {
+                if let Some(TokenTree::Ident(ident)) = attr.next() {
                     match ident.to_string().as_str() {
                         "link_name" => {
-                            self.expect_punct('=')?;
-                            link_name = self.eat_lit();
+                            attr.expect_punct('=')?;
+                            let lit = attr
+                                .eat_lit()
+                                .ok_or_else(|| attr.expect("string literal"))?;
+
+                            link_name = Some(lit);
                         }
-                        "link" | "link_ordinal" => ffi_attrs.extend([attr]),
-                        _ => attrs.extend([attr]),
+                        "link" | "link_ordinal" => {
+                            ffi_attrs.extend([hash]);
+                            ffi_attrs.extend([group]);
+                        }
+                        _ => {
+                            attrs.extend([hash]);
+                            attrs.extend([group]);
+                        }
                     }
                 } else {
-                    attrs.extend([attr]);
+                    attrs.extend([hash]);
+                    attrs.extend([group]);
                 }
             }
 
@@ -108,6 +222,7 @@ impl Parser {
 
         let mut prefix = TokenStream::new();
         let mut safe = None;
+        let mut unsafes = 0;
 
         while !self.is_empty() && !self.peek_ident("fn") {
             if self.peek_ident("safe") {
@@ -116,15 +231,29 @@ impl Parser {
                 }
 
                 safe = self.eat_ident("safe");
-            } else {
+            } else if !self.ate_ident("unsafe") {
                 prefix.extend(self.next());
+            } else {
+                if safe.is_some() {
+                    return Err(self.error("conflicting safety qualifiers"));
+                }
+
+                if unsafes != 0 {
+                    return Err(self.error("duplicate `unsafe` qualifier"));
+                }
+
+                unsafes += 1;
             }
+        }
+
+        if safe.is_none() {
+            prefix.extend([ident("unsafe", Span::call_site())]);
         }
 
         prefix.extend(self.eat_ident("fn"));
 
         let Some(TokenTree::Ident(name)) = self.next() else {
-            return Err(self.expect("expected function name"));
+            return Err(self.expect("function name"));
         };
 
         let generics = if self.ate_punct('<') {
@@ -134,7 +263,7 @@ impl Parser {
         };
 
         let Some(TokenTree::Group(args)) = self.next() else {
-            return Err(self.expect("expected function arguments"));
+            return Err(self.expect("function arguments"));
         };
         let (arg_names, arg_tys) = extract_args(args.stream())?;
 
@@ -168,7 +297,9 @@ impl Parser {
         })
     }
 
-    pub fn parse_stclc_attr(&mut self) -> Result<(TokenStream, Option<Literal>), TokenStream> {
+    pub fn parse_stclc_attr(
+        &mut self,
+    ) -> Result<(Option<SearchHierarchy>, Option<Literal>), TokenStream> {
         // #[stclc(
         //     library = "amdhip64",
         //     search = [
@@ -176,6 +307,11 @@ impl Parser {
         //         "{build:ROCM_PATH}/lib",
         //         "/opt/rocm/lib"
         //     ]
+        // )]
+        //
+        // #[stclc(
+        //     library = "amdhip64",
+        //     search = "{env:ROCM_PATH}/lib"
         // )]
         //
         // search is optional
@@ -186,13 +322,42 @@ impl Parser {
         // {env:ENV} inserts the runtime value of environment variable `ENV`
         // {build:ENV} inserts the compile time value of environment variable `ENV`
 
-        todo!()
+        if self.is_empty() {
+            return Ok((None, None));
+        }
+
+        if let Some(library) = self.eat_lit() {
+            if !self.is_empty() {
+                return Err(self.expect("string literal"));
+            }
+
+            return Ok((None, Some(library)));
+        }
+
+        let mut link_name = None;
+
+        while !self.is_empty() {
+            if self.ate_ident("library") {
+                self.expect_punct('=')?;
+                let lit = self.eat_lit().ok_or_else(|| self.expect("library name"))?;
+                link_name = Some(lit);
+            } else if self.ate_ident("search") {
+                self.expect_punct('=')?;
+                let _hierarchy = self.expect_group(Delimiter::Bracket);
+            }
+
+            if !(self.ate_punct(',') || self.is_empty()) {
+                return Err(self.expect("comma"));
+            }
+        }
+
+        Ok((None, link_name))
     }
 }
 
-fn extract_args(
-    args: TokenStream,
-) -> Result<(Box<[Ident]>, Box<[TokenStream]>), TokenStream> {
+type Args = (Box<[Ident]>, Box<[TokenStream]>);
+
+fn extract_args(args: TokenStream) -> Result<Args, TokenStream> {
     let mut arg_names = Vec::new();
     let mut arg_tys = Vec::new();
 
@@ -200,8 +365,8 @@ fn extract_args(
     let mut angle_depth = 0isize;
 
     for token in args {
-        match &token {
-            TokenTree::Punct(punct) => match punct.as_char() {
+        if let TokenTree::Punct(punct) = &token {
+            match punct.as_char() {
                 '<' => angle_depth += 1,
                 '>' => angle_depth -= 1,
                 ',' if angle_depth == 0 => {
@@ -215,8 +380,7 @@ fn extract_args(
                     continue;
                 }
                 _ => {}
-            },
-            _ => {}
+            }
         }
 
         current.extend([token]);
@@ -232,9 +396,7 @@ fn extract_args(
     Ok((arg_names.into_boxed_slice(), arg_tys.into_boxed_slice()))
 }
 
-fn extract_arg(
-    arg: TokenStream,
-) -> Result<(Ident, TokenStream), TokenStream> {
+fn extract_arg(arg: TokenStream) -> Result<(Ident, TokenStream), TokenStream> {
     let mut iter = arg.into_iter();
 
     let Some(TokenTree::Ident(name)) = iter.next() else {

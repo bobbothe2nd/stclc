@@ -109,10 +109,7 @@ fn cdecl_functions() {
         ),
     );
 
-    assert_cdecl(
-        "void initialize(void);",
-        "pub unsafe fn initialize () ;",
-    );
+    assert_cdecl("void initialize(void);", "pub unsafe fn initialize () ;");
 
     assert_cdecl(
         "int printf(const char *format, ...);",

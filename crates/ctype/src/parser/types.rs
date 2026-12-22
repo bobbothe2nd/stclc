@@ -29,7 +29,7 @@ impl Parser {
         let (ident, derived) = self.parse_declarator_ops(true)?;
 
         let ident: Result<Ident, TokenStream> =
-            ident.ok_or_else(|| self.expect("expected declarator identifier"));
+            ident.ok_or_else(|| self.expect("declarator identifier"));
 
         let ctype = apply_declarator_ops(base, derived);
 
@@ -110,7 +110,7 @@ impl Parser {
         }
 
         if words.is_empty() {
-            return Err(self.expect("expected C type"));
+            return Err(self.expect("C type"));
         }
 
         let spelling = words.join(" ");

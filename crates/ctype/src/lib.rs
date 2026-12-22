@@ -4,10 +4,7 @@ use parser::Parser;
 
 const C_VOID_STR: &str = "::core::ffi::c_void";
 
-use briny_proc::{
-    _proc_macro2::{Literal, TokenStream as TokenStream2},
-    try_stream,
-};
+use briny_proc::{_proc_macro2::TokenStream as TokenStream2, try_stream};
 use proc_macro::TokenStream;
 
 /// Convert C declarators to Rust.
@@ -69,23 +66,17 @@ fn cdecl_internal(input: TokenStream2) -> TokenStream2 {
 
 #[cfg(feature = "stclc")]
 fn stclc_internal(attr: TokenStream2, item: TokenStream2) -> TokenStream2 {
-    let (mut attr, link_name): (TokenStream2, Option<Literal>) = {
+    let (_attr, link_name) = {
         let mut item_parser = Parser::new(attr);
         try_stream!(item_parser.parse_stclc_attr())
     };
 
-    let funcs = {
-        let mut item_parser = Parser::new(item);
+    let mut item_parser = Parser::new(item);
 
-        match item_parser.parse_funcs(link_name) {
-            Ok(ty) => ty.to_tokens(),
-            Err(e) => return e,
-        }
-    };
-
-    attr.extend(funcs);
-
-    attr
+    match item_parser.parse_funcs(link_name) {
+        Ok(ty) => ty.to_tokens(),
+        Err(e) => e,
+    }
 }
 
 /// ```rust
