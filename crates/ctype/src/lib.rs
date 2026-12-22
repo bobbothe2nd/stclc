@@ -23,7 +23,7 @@ pub fn cdecl(input: TokenStream) -> TokenStream {
 ///
 /// # Support
 ///
-/// `dynamic-loading` doesn't yet support `link_ordinal` or `link(...)` on functions.
+/// `dynamic-loading` doesn't yet support `link_ordinal` on functions.
 #[cfg(feature = "stclc")]
 #[proc_macro_attribute]
 pub fn stclc(attr: TokenStream, item: TokenStream) -> TokenStream {

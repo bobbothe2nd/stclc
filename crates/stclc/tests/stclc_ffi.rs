@@ -63,6 +63,7 @@ unsafe extern "C" {
     fn hipInit_static_implicit(flags: core::ffi::c_uint) -> i32;
 }
 
+#[rustfmt::skip]
 #[stclc::stclc("amdhip64")]
 #[link(kind = "dylib",)]
 unsafe extern "C" {
@@ -82,6 +83,13 @@ unsafe extern "C" {
 unsafe extern "C" {
     #[link_name = "hipInit"]
     pub safe fn hipInit_link_name_explicit(flags: core::ffi::c_uint) -> i32;
+}
+
+#[stclc::stclc]
+#[link(wasm_import_module = "foo")]
+unsafe extern "C" {
+    #[link_name = "hipInit"]
+    pub safe fn hipInit_wasm(flags: core::ffi::c_uint) -> i32;
 }
 
 /*

@@ -1,5 +1,5 @@
 use briny_proc::{
-    _proc_macro2::{Delimiter, Group, Ident, Literal, Span, TokenStream, TokenTree, Spacing},
+    _proc_macro2::{Delimiter, Group, Ident, Literal, Spacing, Span, TokenStream, TokenTree},
     generics::{extract_angle_group, extract_where_clause},
     tok::{ident, is_ident, punct},
 };
@@ -11,132 +11,7 @@ use crate::{
 
 impl Parser {
     pub fn parse_funcs(&mut self, mut link_name: Option<Literal>) -> Result<Funcs, TokenStream> {
-        let mut link_attrs = TokenStream::new();
-        let mut attrs = TokenStream::new();
-        let mut has_link_name = false;
-
-        while self.peek_punct('#') {
-            let hash = self.eat_punct('#').map(TokenTree::Punct).ok_or_else(|| self.expect("#"))?;
-            let mut attr = Parser::new(self.expect_group(Delimiter::Bracket)?.stream());
-
-            if let Some(TokenTree::Ident(meta)) = attr.next() {
-                match meta.to_string().as_str() {
-                    "link" => {
-                        let original_group = attr.expect_group(Delimiter::Parenthesis)?;
-                        let mut group = Parser::new(original_group.stream());
-
-                        if group.is_empty() {
-                            return Err(group.expect("non-empty metadata"));
-                        }
-
-                        let mut kind = None;
-                        let mut name = None;
-
-                        while let Some(meta) = group.next() {
-                            group.expect_punct('=')?;
-
-                            let value =
-                                group.next().ok_or_else(|| group.expect("metadata value"))?;
-
-                            if is_ident(&meta, "name") {
-                                if name.replace(value).is_some() {
-                                    return Err(self.error("found multiple potential link names"));
-                                }
-                            } else if is_ident(&meta, "kind") && kind.replace(value).is_some() {
-                                return Err(self.error("found multiple link kinds"));
-                            }
-
-                            if !group.is_empty() {
-                                group.expect_punct(',')?;
-                            }
-                        }
-
-                        let needs_name = kind.as_ref().is_none_or(|kind| {
-                            matches!(kind.to_string().as_str(), "\"dylib\"" | "\"static\"")
-                        });
-                        if needs_name {
-                            has_link_name = true;
-                        }
-
-                        let had_no_name = name.is_none();
-
-                        if let Some(name) = name {
-                            let TokenTree::Literal(name) = name else {
-                                return Err(self.error("expected link name literal"));
-                            };
-
-                            if let Some(current) = &link_name {
-                                if current.to_string() != name.to_string() {
-                                    return Err(self.error("conflicting link names"));
-                                }
-                            } else {
-                                link_name = Some(name);
-                            }
-                        }
-
-                        if needs_name && had_no_name {
-                            if let Some(name) = &link_name {
-                                let mut stream = original_group.stream();
-
-                                let has_trailing_comma = matches!(
-                                    stream.clone().into_iter().last(),
-                                    Some(TokenTree::Punct(punct)) if punct.as_char() == ','
-                                );
-
-                                if !stream.is_empty() && !has_trailing_comma {
-                                    stream.extend([punct(',', Spacing::Alone, None)]);
-                                }
-
-                                stream.extend([
-                                    ident("name", Span::call_site()),
-                                    punct('=', Spacing::Alone, None),
-                                    TokenTree::Literal(name.clone()),
-                                ]);
-
-                                link_attrs.extend([
-                                    hash,
-                                    TokenTree::Group(Group::new(Delimiter::Bracket, {
-                                        let mut contents = TokenStream::new();
-                                        contents.extend([
-                                            ident("link", Span::call_site()),
-                                            TokenTree::Group(Group::new(Delimiter::Parenthesis, stream)),
-                                        ]);
-                                        contents
-                                    })),
-                                ]);
-                            } else {
-                                link_attrs.extend([
-                                    hash,
-                                    TokenTree::Group(Group::new(Delimiter::Bracket, {
-                                        let mut contents = TokenStream::new();
-                                        contents.extend([
-                                            ident("link", Span::call_site()),
-                                            TokenTree::Group(original_group),
-                                        ]);
-                                        contents
-                                    })),
-                                ]);
-                            }
-                        } else {
-                            link_attrs.extend([
-                                hash,
-                                TokenTree::Group(Group::new(Delimiter::Bracket, {
-                                    let mut contents = TokenStream::new();
-                                    contents.extend([
-                                        ident("link", Span::call_site()),
-                                        TokenTree::Group(original_group),
-                                    ]);
-                                    contents
-                                })),
-                            ]);
-                        }
-                    }
-                    _ => attrs.extend(attr.remaining()),
-                }
-            } else {
-                attrs.extend(attr.remaining());
-            }
-        }
+        let (link_attrs, attrs, has_link_name) = self.parse_attrs(&mut link_name)?;
 
         let mut funcs = Vec::new();
 
@@ -175,6 +50,155 @@ impl Parser {
         })
     }
 
+    fn parse_attrs(
+        &mut self,
+        link_name: &mut Option<Literal>,
+    ) -> Result<(TokenStream, TokenStream, bool), TokenStream> {
+        let mut link_attrs = TokenStream::new();
+        let mut attrs = TokenStream::new();
+        let mut has_link_name = false;
+
+        while self.peek_punct('#') {
+            let hash = self
+                .eat_punct('#')
+                .map(TokenTree::Punct)
+                .ok_or_else(|| self.expect("#"))?;
+            let mut attr = Parser::new(self.expect_group(Delimiter::Bracket)?.stream());
+
+            if let Some(TokenTree::Ident(meta)) = attr.next() {
+                if meta == "link" {
+                    let original_group = attr.expect_group(Delimiter::Parenthesis)?;
+                    let mut group = Parser::new(original_group.stream());
+
+                    if group.is_empty() {
+                        return Err(group.expect("non-empty metadata"));
+                    }
+
+                    let mut kind = None;
+                    let mut name = None;
+
+                    while let Some(meta) = group.next() {
+                        group.expect_punct('=')?;
+
+                        let value = group.next().ok_or_else(|| group.expect("metadata value"))?;
+
+                        if is_ident(&meta, "name") {
+                            if name.replace(value).is_some() {
+                                return Err(self.error("found multiple potential link names"));
+                            }
+                        } else if is_ident(&meta, "kind") && kind.replace(value).is_some() {
+                            return Err(self.error("found multiple link kinds"));
+                        }
+
+                        if !group.is_empty() {
+                            group.expect_punct(',')?;
+
+                            if group.is_empty() {
+                                break;
+                            }
+                        }
+                    }
+
+                    let needs_name = kind.as_ref().is_none_or(|kind| {
+                        matches!(kind.to_string().as_str(), "\"dylib\"" | "\"static\"")
+                    });
+                    if needs_name {
+                        has_link_name = true;
+                    }
+
+                    let had_no_name = name.is_none();
+
+                    if let Some(name) = name {
+                        let TokenTree::Literal(name) = name else {
+                            return Err(self.error("expected link name literal"));
+                        };
+
+                        if let Some(current) = &link_name {
+                            if current.to_string() != name.to_string() {
+                                return Err(self.error("conflicting link names"));
+                            }
+                        } else {
+                            *link_name = Some(name);
+                        }
+                    }
+
+                    if needs_name && had_no_name {
+                        if let Some(name) = &link_name {
+                            let mut stream = original_group.stream();
+
+                            let has_trailing_comma = matches!(
+                                stream.clone().into_iter().last(),
+                                Some(TokenTree::Punct(punct)) if punct.as_char() == ','
+                            );
+
+                            if !stream.is_empty() && !has_trailing_comma {
+                                stream.extend([punct(',', Spacing::Alone, None)]);
+                            }
+
+                            stream.extend([
+                                ident("name", Span::call_site()),
+                                punct('=', Spacing::Alone, None),
+                                TokenTree::Literal(name.clone()),
+                            ]);
+
+                            link_attrs.extend([
+                                hash,
+                                TokenTree::Group(Group::new(Delimiter::Bracket, {
+                                    let mut contents = TokenStream::new();
+                                    contents.extend([
+                                        ident("link", Span::call_site()),
+                                        TokenTree::Group(Group::new(
+                                            Delimiter::Parenthesis,
+                                            stream,
+                                        )),
+                                    ]);
+                                    contents
+                                })),
+                            ]);
+                        } else {
+                            link_attrs.extend([
+                                hash,
+                                TokenTree::Group(Group::new(Delimiter::Bracket, {
+                                    let mut contents = TokenStream::new();
+                                    contents.extend([
+                                        ident("link", Span::call_site()),
+                                        TokenTree::Group(original_group),
+                                    ]);
+                                    contents
+                                })),
+                            ]);
+                        }
+                    } else {
+                        link_attrs.extend([
+                            hash,
+                            TokenTree::Group(Group::new(Delimiter::Bracket, {
+                                let mut contents = TokenStream::new();
+                                contents.extend([
+                                    ident("link", Span::call_site()),
+                                    TokenTree::Group(original_group),
+                                ]);
+                                contents
+                            })),
+                        ]);
+                    }
+                } else {
+                    let mut new_attr = TokenStream::from(TokenTree::Ident(meta));
+                    new_attr.extend(attr.remaining());
+                    attrs.extend([hash]);
+                    attrs.extend([TokenTree::Group(Group::new(Delimiter::Bracket, new_attr))]);
+                }
+            } else {
+                attrs.extend([hash]);
+                attrs.extend([TokenTree::Group(Group::new(
+                    Delimiter::Bracket,
+                    attr.remaining(),
+                ))]);
+            }
+        }
+
+        Ok((link_attrs, attrs, has_link_name))
+    }
+
     pub fn parse_func(&mut self) -> Result<Func, TokenStream> {
         let (link_name, ffi_attrs, attrs) = {
             let mut attrs = TokenStream::new();
@@ -182,7 +206,10 @@ impl Parser {
             let mut link_name = None;
 
             while self.peek_punct('#') {
-                let hash = self.eat_punct('#').map(TokenTree::Punct).ok_or_else(|| self.expect("#"))?;
+                let hash = self
+                    .eat_punct('#')
+                    .map(TokenTree::Punct)
+                    .ok_or_else(|| self.expect("#"))?;
 
                 let group = self.expect_group(Delimiter::Bracket)?;
                 let mut attr = Parser::new(group.stream());
