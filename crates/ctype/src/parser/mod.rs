@@ -36,6 +36,10 @@ impl Parser {
         self.tokens.get(self.pos)
     }
 
+    pub fn peek_nth(&self, n: usize) -> Option<&TokenTree> {
+        self.tokens.get(self.pos + n)
+    }
+
     fn peek_punct(&self, punct: char) -> bool {
         matches!(self.peek(), Some(TokenTree::Punct(tok)) if tok.as_char() == punct)
     }

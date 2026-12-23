@@ -66,14 +66,14 @@ fn cdecl_internal(input: TokenStream2) -> TokenStream2 {
 
 #[cfg(feature = "stclc")]
 fn stclc_internal(attr: TokenStream2, item: TokenStream2) -> TokenStream2 {
-    let (_attr, link_name) = {
+    let (_search, link_name) = {
         let mut item_parser = Parser::new(attr);
         try_stream!(item_parser.parse_stclc_attr())
     };
 
     let mut item_parser = Parser::new(item);
 
-    match item_parser.parse_funcs(link_name) {
+    match item_parser.parse_ffi_items(link_name) {
         Ok(ty) => ty.to_tokens(),
         Err(e) => e,
     }

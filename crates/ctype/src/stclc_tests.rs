@@ -12,9 +12,9 @@ fn parse_func(input: &str) -> Result<Func, TokenStream> {
 fn basic_function() {
     let func = parse_func("fn foo();").unwrap();
 
-    assert_eq!(func.visibility.to_string(), "");
-    assert_eq!(func.prefix.to_string(), "fn");
-    assert_eq!(func.name.to_string(), "foo");
+    assert_eq!(func.item.visibility.to_string(), "");
+    assert_eq!(func.item.prefix.to_string(), "fn");
+    assert_eq!(func.item.name.to_string(), "foo");
     assert_eq!(func.generics.to_string(), "");
     assert!(func.arg_names.is_empty());
     assert!(func.arg_tys.is_empty());
@@ -26,44 +26,44 @@ fn basic_function() {
 fn public_function() {
     let func = parse_func("pub fn foo();").unwrap();
 
-    assert_eq!(func.visibility.to_string(), "pub");
-    assert_eq!(func.name.to_string(), "foo");
+    assert_eq!(func.item.visibility.to_string(), "pub");
+    assert_eq!(func.item.name.to_string(), "foo");
 }
 
 #[test]
 fn restricted_visibility() {
     let func = parse_func("pub(crate) fn foo();").unwrap();
 
-    assert_eq!(func.visibility.to_string(), "pub (crate)");
-    assert_eq!(func.name.to_string(), "foo");
+    assert_eq!(func.item.visibility.to_string(), "pub (crate)");
+    assert_eq!(func.item.name.to_string(), "foo");
 }
 
 #[test]
 fn unsafe_function() {
     let func = parse_func("unsafe fn foo();").unwrap();
 
-    assert_eq!(func.prefix.to_string(), "unsafe fn");
+    assert_eq!(func.item.prefix.to_string(), "unsafe fn");
 }
 
 #[test]
 fn extern_function() {
     let func = parse_func("extern \"C\" fn foo();").unwrap();
 
-    assert_eq!(func.prefix.to_string(), "extern \"C\" fn");
+    assert_eq!(func.item.prefix.to_string(), "extern \"C\" fn");
 }
 
 #[test]
 fn async_function() {
     let func = parse_func("async fn foo();").unwrap();
 
-    assert_eq!(func.prefix.to_string(), "async fn");
+    assert_eq!(func.item.prefix.to_string(), "async fn");
 }
 
 #[test]
 fn const_function() {
     let func = parse_func("const fn foo();").unwrap();
 
-    assert_eq!(func.prefix.to_string(), "const fn");
+    assert_eq!(func.item.prefix.to_string(), "const fn");
 }
 
 #[test]
@@ -117,9 +117,9 @@ fn complex_function() {
     )
     .unwrap();
 
-    assert_eq!(func.visibility.to_string(), "pub");
-    assert_eq!(func.prefix.to_string(), "unsafe extern \"C\" fn");
-    assert_eq!(func.name.to_string(), "foo");
+    assert_eq!(func.item.visibility.to_string(), "pub");
+    assert_eq!(func.item.prefix.to_string(), "unsafe extern \"C\" fn");
+    assert_eq!(func.item.name.to_string(), "foo");
     assert_eq!(func.generics.to_string(), "< T : Clone >");
     assert_eq!(func.ret.to_string(), "-> * mut T");
     assert_eq!(func.where_clause.to_string(), "where T : Send");

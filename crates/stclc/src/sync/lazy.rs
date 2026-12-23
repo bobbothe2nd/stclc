@@ -11,9 +11,10 @@ union Storage<T, F> {
     value: ManuallyDrop<T>,
 }
 
+#[repr(C)]
 pub struct LazyLock<T, F: FnOnce() -> T = fn() -> T> {
-    state: AtomicU8,
     storage: UnsafeCell<Storage<T, F>>,
+    state: AtomicU8,
 }
 
 impl<T, F: FnOnce() -> T> LazyLock<T, F> {

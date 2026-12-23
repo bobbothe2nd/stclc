@@ -1,18 +1,10 @@
 #[stclc::stclc(
     library = "amdhip64",
-    search = [
-        "{env:ROCM_PATH}/lib",
-        "/opt/rocm/lib",
-    ],
 )]
 unsafe extern "C" {}
 
 #[stclc::stclc(
-    library = "amdhip64",
-    search = [
-        "{env:ROCM_PATH}/lib",
-        "/opt/rocm/lib",
-    ]
+    library = "amdhip64"
 )]
 unsafe extern "C" {
     fn hipInit(flags: core::ffi::c_uint) -> i32;
@@ -20,18 +12,17 @@ unsafe extern "C" {
 
 #[stclc::stclc(
     library = "amdhip64",
-    search = [
-        "{env:ROCM_PATH}/lib",
-        "/opt/rocm/lib",
-    ],
 )]
 unsafe extern "C" {
+    static THIS: u8;
     #[link_name = "hipInit"]
     unsafe fn hipInit_unsafe(flags: core::ffi::c_uint) -> i32;
 }
 
 #[stclc::stclc("amdhip64")]
 unsafe extern "C" {
+    #[link_name = "THAT"]
+    static THIS2: u8;
     #[link_name = "hipInit"]
     pub fn hipInit_export(flags: core::ffi::c_uint) -> i32;
 }
@@ -93,16 +84,6 @@ unsafe extern "C" {
 }
 
 /*
-#[stclc::stclc(
-    library = "amdhip64",
-    search = [
-        "{env:ROCM_PATH}/lib",
-        "/opt/rocm/lib",
-    ],
-)]
-unsafe extern "C" {
-    stclc::cdecl! {
-        int32_t hipInit(unsigned int flags)
-    }
-}
+#[link_name = "hipInit"]
+int32_t hipInit_C(unsigned int flags);
 */

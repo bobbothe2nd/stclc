@@ -3,21 +3,21 @@ use briny_proc::{
     tok::{ident, punct},
 };
 
-pub struct Funcs {
+pub struct FfiItems {
     pub abi: Literal,
     pub link_name: Option<Literal>,
     pub link_attrs: TokenStream,
     pub attrs: TokenStream,
     pub has_link_name: bool,
-    pub funcs: Box<[Func]>,
+    pub items: Box<[FfiItem]>,
 }
 
-impl Funcs {
+impl FfiItems {
     pub fn to_tokens(&self) -> TokenStream {
         let mut out = self.attrs.clone();
 
-        for func in &self.funcs {
-            out.extend(func.to_tokens(
+        for item in &self.items {
+            out.extend(item.to_tokens(
                 self.link_name.as_ref(),
                 self.abi.clone(),
                 &self.link_attrs,
@@ -29,14 +29,182 @@ impl Funcs {
     }
 }
 
-pub struct Func {
+pub struct ItemInner {
     pub attrs: TokenStream,
     pub ffi_attrs: TokenStream,
+    pub visibility: TokenStream,
+    pub name: Ident,
     pub safe: Option<Ident>,
     pub link_name: Option<Literal>,
-    pub visibility: TokenStream,
     pub prefix: TokenStream,
-    pub name: Ident,
+}
+
+pub enum FfiItem {
+    Static(Static),
+    Func(Func),
+}
+
+impl FfiItem {
+    pub fn to_tokens(
+        &self,
+        link_name: Option<&Literal>,
+        abi: Literal,
+        link_attrs: &TokenStream,
+        has_link_name: bool,
+    ) -> TokenStream {
+        match self {
+            Self::Func(func) => func.to_tokens(link_name, abi, link_attrs, has_link_name),
+            Self::Static(stc) => stc.to_tokens(link_name, abi, link_attrs, has_link_name),
+        }
+    }
+}
+
+pub struct Static {
+    pub item: ItemInner,
+    pub ty: TokenStream,
+}
+
+impl Static {
+    pub fn to_tokens(
+        &self,
+        link_name: Option<&Literal>,
+        abi: Literal,
+        link_attrs: &TokenStream,
+        has_link_name: bool,
+    ) -> TokenStream {
+        let mut out = TokenStream::new();
+
+        let mut ffi = TokenStream::new();
+
+        if !has_link_name {
+            let mut link_attr = TokenStream::new();
+            link_attr.extend([
+                ident("name", Span::call_site()),
+                punct('=', Spacing::Alone, None),
+            ]);
+            link_attr.extend(link_name.map(|lit| TokenTree::Literal(lit.clone())));
+
+            let mut link_attr_outer = TokenStream::new();
+            link_attr_outer.extend([
+                ident("link", Span::call_site()),
+                TokenTree::Group(Group::new(
+                    Delimiter::Parenthesis,
+                    link_attr,
+                )),
+            ]);
+
+            ffi.extend([
+                punct('#', Spacing::Alone, None),
+                TokenTree::Group(Group::new(
+                    Delimiter::Bracket,
+                    link_attr_outer,
+                )),
+            ]);
+        }
+
+        ffi.extend(link_attrs.clone());
+
+        ffi.extend([
+            ident("extern", Span::call_site()),
+            TokenTree::Literal(abi),
+        ]);
+
+        let mut declaration = TokenStream::new();
+
+        let symbol = self
+            .item
+            .link_name
+            .as_ref()
+            .cloned()
+            .map(TokenTree::Literal)
+            .unwrap_or_else(|| {
+                TokenTree::Literal(Literal::string(
+                    &self.item.name.to_string(),
+                ))
+            });
+
+        let mut link_attr = TokenStream::new();
+        link_attr.extend([
+            ident("link_name", Span::call_site()),
+            punct('=', Spacing::Alone, None),
+            symbol,
+        ]);
+
+        declaration.extend([
+            punct('#', Spacing::Alone, None),
+            TokenTree::Group(Group::new(
+                Delimiter::Bracket,
+                link_attr,
+            )),
+        ]);
+
+        declaration.extend(self.item.ffi_attrs.clone());
+        declaration.extend(self.item.attrs.clone());
+        declaration.extend(self.item.visibility.clone());
+
+        declaration.extend([
+            ident("static", Span::call_site()),
+            TokenTree::Ident(self.item.name.clone()),
+            punct(':', Spacing::Alone, None),
+        ]);
+
+        declaration.extend(self.ty.clone());
+        declaration.extend([punct(';', Spacing::Alone, None)]);
+
+        let is_mut = self.item.prefix.clone().into_iter().any(
+            |token| matches!(
+                token,
+                TokenTree::Ident(ref id) if id == "mut"
+            ),
+        );
+
+        if is_mut {
+            declaration.extend([
+                punct('&', Spacing::Alone, None),
+                ident("mut", Span::call_site()),
+            ]);
+        }
+
+        declaration.extend([punct(';', Spacing::Alone, None)]);
+
+        if let Some(safe) = &self.item.safe {
+            declaration.extend([
+                punct('^', Spacing::Alone, None),
+                TokenTree::Ident(safe.clone()),
+            ]);
+        }
+
+        declaration.extend([punct(';', Spacing::Alone, None)]);
+
+        ffi.extend([
+            TokenTree::Group(Group::new(
+                Delimiter::Brace,
+                declaration,
+            )),
+        ]);
+
+        let mut invocation = TokenStream::new();
+        invocation.extend([
+            punct(':', Spacing::Joint, None),
+            punct(':', Spacing::Alone, None),
+            ident("stclc", Span::call_site()),
+            punct(':', Spacing::Joint, None),
+            punct(':', Spacing::Alone, None),
+            ident("__data_new", Span::call_site()),
+            punct('!', Spacing::Alone, None),
+            TokenTree::Group(Group::new(
+                Delimiter::Brace,
+                ffi,
+            )),
+        ]);
+
+        out.extend(invocation);
+        out
+    }
+}
+
+pub struct Func {
+    pub item: ItemInner,
     pub generics: TokenStream,
     pub arg_names: Box<[Ident]>,
     pub arg_tys: Box<[TokenStream]>,
@@ -84,10 +252,10 @@ impl Func {
             ]);
         }
 
-        out.extend(self.attrs.clone());
-        out.extend(self.visibility.clone());
-        out.extend(self.prefix.clone());
-        out.extend([TokenTree::Ident(self.name.clone())]);
+        out.extend(self.item.attrs.clone());
+        out.extend(self.item.visibility.clone());
+        out.extend(self.item.prefix.clone());
+        out.extend([TokenTree::Ident(self.item.name.clone())]);
         out.extend(self.generics.clone());
         out.extend([TokenTree::Group(Group::new(
             Delimiter::Parenthesis,
@@ -147,11 +315,12 @@ impl Func {
             let mut declaration = TokenStream::new();
 
             let link_name = self
+                .item
                 .link_name
                 .as_ref()
                 .cloned()
                 .map(TokenTree::Literal)
-                .unwrap_or(TokenTree::Literal(Literal::string(&self.name.to_string())));
+                .unwrap_or(TokenTree::Literal(Literal::string(&self.item.name.to_string())));
 
             let mut link_attr = TokenStream::new();
             link_attr.extend([
@@ -165,9 +334,9 @@ impl Func {
                 TokenTree::Group(Group::new(Delimiter::Bracket, link_attr)),
             ]);
 
-            declaration.extend(self.ffi_attrs.clone());
+            declaration.extend(self.item.ffi_attrs.clone());
 
-            if let Some(safe) = &self.safe {
+            if let Some(safe) = &self.item.safe {
                 declaration.extend([safe.clone()]);
             }
 
@@ -193,7 +362,7 @@ impl Func {
                 arg_names,
             ))]);
 
-            if self.safe.is_some() {
+            if self.item.safe.is_some() {
                 body.extend(call);
             } else {
                 body.extend([ident("unsafe", Span::call_site())]);
@@ -217,8 +386,8 @@ impl Func {
         out.extend(self.generics.clone());
         out.extend([punct('=', Spacing::Alone, None)]);
 
-        out.extend(self.prefix.clone());
-        out.extend([TokenTree::Ident(self.name.clone())]);
+        out.extend(self.item.prefix.clone());
+        out.extend([TokenTree::Ident(self.item.name.clone())]);
         out.extend([TokenTree::Group(self.arg_tys.clone())]);
         out.extend(self.ret.clone());
 

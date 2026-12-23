@@ -21,3 +21,5 @@ mod layout;
 mod support;
 
 pub use core::ffi::c_void;
+
+pub use crate::sync::ffi_static::data;

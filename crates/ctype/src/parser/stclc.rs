@@ -5,15 +5,14 @@ use briny_proc::{
 };
 
 use crate::{
-    codegen::stclc::{Func, Funcs, SearchHierarchy},
-    parser::Parser,
+    codegen::stclc::{FfiItem, FfiItems, Func, ItemInner, SearchHierarchy, Static}, parser::Parser,
 };
 
 impl Parser {
-    pub fn parse_funcs(&mut self, mut link_name: Option<Literal>) -> Result<Funcs, TokenStream> {
+    pub fn parse_ffi_items(&mut self, mut link_name: Option<Literal>) -> Result<FfiItems, TokenStream> {
         let (link_attrs, attrs, has_link_name) = self.parse_attrs(&mut link_name)?;
 
-        let mut funcs = Vec::new();
+        let mut items = Vec::new();
 
         let _ = self.eat_ident("unsafe");
 
@@ -36,17 +35,21 @@ impl Parser {
             let mut parser = Parser::new(ffi);
 
             while !parser.is_empty() {
-                funcs.push(parser.parse_func()?);
+                if parser.is_static() {
+                    items.push(FfiItem::Static(parser.parse_static()?));
+                } else {
+                    items.push(FfiItem::Func(parser.parse_func()?));
+                }
             }
         }
 
-        Ok(Funcs {
+        Ok(FfiItems {
             abi,
             link_name,
             link_attrs,
             attrs,
             has_link_name,
-            funcs: funcs.into_boxed_slice(),
+            items: items.into_boxed_slice(),
         })
     }
 
@@ -199,6 +202,96 @@ impl Parser {
         Ok((link_attrs, attrs, has_link_name))
     }
 
+    pub fn parse_static(&mut self) -> Result<Static, TokenStream> {
+        let (link_name, ffi_attrs, attrs) = {
+            let mut attrs = TokenStream::new();
+            let mut ffi_attrs = TokenStream::new();
+            let mut link_name = None;
+
+            while self.peek_punct('#') {
+                let hash = self
+                    .eat_punct('#')
+                    .map(TokenTree::Punct)
+                    .ok_or_else(|| self.expect("#"))?;
+
+                let group = self.expect_group(Delimiter::Bracket)?;
+                let mut attr = Parser::new(group.stream());
+
+                if let Some(TokenTree::Ident(ident)) = attr.next() {
+                    match ident.to_string().as_str() {
+                        "link_name" => {
+                            attr.expect_punct('=')?;
+
+                            let lit = attr
+                                .eat_lit()
+                                .ok_or_else(|| attr.expect("string literal"))?;
+
+                            link_name = Some(lit);
+                        }
+                        "link" | "link_ordinal" => {
+                            ffi_attrs.extend([hash]);
+                            ffi_attrs.extend([group]);
+                        }
+                        _ => {
+                            attrs.extend([hash]);
+                            attrs.extend([group]);
+                        }
+                    }
+                } else {
+                    attrs.extend([hash]);
+                    attrs.extend([group]);
+                }
+            }
+
+            (link_name, ffi_attrs, attrs)
+        };
+
+        let mut visibility = TokenStream::new();
+
+        visibility.extend(self.eat_ident("pub"));
+        visibility.extend(self.eat_group(Delimiter::Parenthesis));
+
+        let mut prefix = TokenStream::new();
+
+        self.expect_ident("static")?;
+        prefix.extend([ident("static", Span::call_site())]);
+
+        if let Some(mut_token) = self.eat_ident("mut") {
+            prefix.extend([mut_token]);
+        }
+
+        let Some(TokenTree::Ident(name)) = self.next() else {
+            return Err(self.expect("static name"));
+        };
+
+        self.expect_punct(':')?;
+
+        let mut ty = TokenStream::new();
+
+        while !self.is_empty() && !self.peek_punct(';') {
+            ty.extend(self.next());
+        }
+
+        if ty.is_empty() {
+            return Err(self.expect("static type"));
+        }
+
+        self.expect_punct(';')?;
+
+        Ok(Static {
+            item: ItemInner {
+                attrs,
+                ffi_attrs,
+                visibility,
+                name,
+                safe: None,
+                link_name,
+                prefix,
+            },
+            ty,
+        })
+    }
+
     pub fn parse_func(&mut self) -> Result<Func, TokenStream> {
         let (link_name, ffi_attrs, attrs) = {
             let mut attrs = TokenStream::new();
@@ -309,13 +402,15 @@ impl Parser {
         };
 
         Ok(Func {
-            attrs,
-            safe,
-            ffi_attrs,
-            link_name,
-            visibility,
-            prefix,
-            name,
+            item: ItemInner {
+                attrs,
+                ffi_attrs,
+                visibility,
+                name,
+                safe,
+                link_name,
+                prefix,
+            },
             generics,
             arg_names,
             arg_tys,
@@ -369,8 +464,9 @@ impl Parser {
                 let lit = self.eat_lit().ok_or_else(|| self.expect("library name"))?;
                 link_name = Some(lit);
             } else if self.ate_ident("search") {
-                self.expect_punct('=')?;
-                let _hierarchy = self.expect_group(Delimiter::Bracket);
+                // self.expect_punct('=')?;
+                // let _hierarchy = self.expect_group(Delimiter::Bracket);
+                return Err(self.error("search hierarchy is unimplemented"));
             }
 
             if !(self.ate_punct(',') || self.is_empty()) {
@@ -379,6 +475,28 @@ impl Parser {
         }
 
         Ok((None, link_name))
+    }
+
+    fn is_static(&self) -> bool {
+        let mut n = 0;
+
+        while matches!(self.peek_nth(n), Some(TokenTree::Punct(p)) if p.as_char() == '#') {
+            n += 2; // # and attribute group
+        }
+
+        if matches!(self.peek_nth(n), Some(TokenTree::Ident(id)) if id == "pub") {
+            n += 1;
+
+            if matches!(self.peek_nth(n), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis) {
+                n += 1;
+            }
+        }
+
+        if matches!(self.peek_nth(n), Some(TokenTree::Ident(id)) if id == "unsafe" || id == "safe") {
+            n += 1;
+        }
+
+        matches!(self.peek_nth(n), Some(TokenTree::Ident(id)) if id == "static")
     }
 }
 
