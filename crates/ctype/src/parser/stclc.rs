@@ -113,7 +113,7 @@ impl Parser {
 
                     if let Some(name) = name {
                         let TokenTree::Literal(name) = name else {
-                            return Err(self.error("expected link name literal"));
+                            return Err(self.expect("link name literal"));
                         };
 
                         if let Some(current) = &link_name {
@@ -252,6 +252,16 @@ impl Parser {
         visibility.extend(self.eat_group(Delimiter::Parenthesis));
 
         let mut prefix = TokenStream::new();
+        let mut safe = None;
+
+        if self.peek_ident("safe") {
+            safe = self.eat_ident("safe");
+            prefix.extend(safe.clone());
+        }
+        if self.peek_ident("unsafe") {
+            safe = self.eat_ident("unsafe");
+            prefix.extend(safe.clone());
+        }
 
         self.expect_ident("static")?;
         prefix.extend([ident("static", Span::call_site())]);
@@ -284,7 +294,7 @@ impl Parser {
                 ffi_attrs,
                 visibility,
                 name,
-                safe: None,
+                safe,
                 link_name,
                 prefix,
             },

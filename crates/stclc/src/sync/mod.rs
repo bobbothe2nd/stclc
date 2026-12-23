@@ -9,3 +9,4 @@ pub type LazyLock<T, F = fn() -> T> = std::sync::LazyLock<T, F>;
 pub type LazyLock<T, F = fn() -> T> = lazy::LazyLock<T, F>;
 
 pub(crate) mod ffi_static;
+mod data_new;

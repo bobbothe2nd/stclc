@@ -176,6 +176,10 @@ impl Static {
 
         declaration.extend([punct(';', Spacing::Alone, None)]);
 
+        // eprintln!("parsed safe: {:?}", safe);
+        eprintln!("item safe: {:?}", self.item.safe);
+        eprintln!("generated declaration: {}", declaration);
+
         ffi.extend([
             TokenTree::Group(Group::new(
                 Delimiter::Brace,
@@ -236,6 +240,7 @@ impl Func {
         ]);
 
         let mut args = TokenStream::new();
+        let mut arg_tys = TokenStream::new();
         let mut arg_names = TokenStream::new();
 
         for (name, ty) in self.arg_names.iter().zip(&self.arg_tys) {
@@ -245,6 +250,9 @@ impl Func {
             ]);
             args.extend(ty.clone());
             args.extend([punct(',', Spacing::Alone, None)]);
+
+            arg_tys.extend(ty.clone());
+            arg_tys.extend([punct(',', Spacing::Alone, None)]);
 
             arg_names.extend([
                 TokenTree::Ident(name.clone()),
@@ -268,10 +276,7 @@ impl Func {
 
         #[cfg(feature = "dynamic-loading")]
         {
-            let _ = link_name;
-            let _ = abi;
-
-            body.extend(self.gen_typ());
+            body.extend(self.gen_typ(arg_tys));
 
             // TODO: generate lazy symbol resolution
         }
@@ -286,6 +291,8 @@ impl Func {
             //
             //     __stclc_ffi($($args),*)
             // }
+
+            let _ = arg_tys;
 
             let mut ffi = TokenStream::new();
 
@@ -376,7 +383,7 @@ impl Func {
     }
 
     #[cfg(feature = "dynamic-loading")]
-    fn gen_typ(&self) -> TokenStream {
+    fn gen_typ(&self, arg_tys: TokenStream) -> TokenStream {
         let mut out = TokenStream::new();
 
         out.extend([
@@ -388,7 +395,7 @@ impl Func {
 
         out.extend(self.item.prefix.clone());
         out.extend([TokenTree::Ident(self.item.name.clone())]);
-        out.extend([TokenTree::Group(self.arg_tys.clone())]);
+        out.extend([TokenTree::Group(Group::new(Delimiter::Parenthesis, arg_tys))]);
         out.extend(self.ret.clone());
 
         out.extend([punct(';', Spacing::Alone, None)]);
