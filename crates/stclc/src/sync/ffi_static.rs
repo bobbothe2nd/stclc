@@ -6,7 +6,7 @@ use super::LazyLock;
 #[cfg(feature = "dynamic-loading")]
 type InitOut<T> = fn() -> *mut UnsafeCell<MaybeUninit<T>>;
 #[cfg(feature = "dynamic-loading")]
-type DataVal<T> = LazyLock<&'static mut UnsafeCell<MaybeUninit<T>>>;
+type DataVal<T> = LazyLock<*mut UnsafeCell<MaybeUninit<T>>>;
 #[cfg(not(feature = "dynamic-loading"))]
 type InitOut<T> = UnsafeCell<MaybeUninit<T>>;
 #[cfg(not(feature = "dynamic-loading"))]

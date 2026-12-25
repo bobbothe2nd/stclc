@@ -3,6 +3,7 @@
 #[macro_export]
 macro_rules! __data_new {
     (
+        #[lib_name = $lib_name:ident]
         $(#[$extern_attr:meta])*
         extern $lang:literal {
             #[link_name = $symbol:literal]
@@ -12,21 +13,17 @@ macro_rules! __data_new {
             ^safe;
         }
     ) => {
+        $(#[$attr])*
         #[allow(non_upper_case_globals)]
         static mut $sym: $crate::ffi::data<$ty, true, true> = {
             fn init() -> *mut ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>> {
-                $(#[$extern_attr])*
-                unsafe extern $lang {
-                    #[link_name = $symbol]
-                    $(#[$attr])*
-                    safe static mut __stclc_ffi: ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>>;
-                }
-                (&raw const __stclc_ffi).cast_mut()
+                (unsafe { &raw const *$lib_name.get::<$ty>($symbol).unwrap() }) as *mut _
             }
             unsafe { $crate::ffi::data::new(init) }
         };
     };
     (
+        #[lib_name = $lib_name:ident]
         $(#[$extern_attr:meta])*
         extern $lang:literal {
             #[link_name = $symbol:literal]
@@ -36,22 +33,18 @@ macro_rules! __data_new {
             ^safe;
         }
     ) => {
+        $(#[$attr])*
         #[allow(non_upper_case_globals)]
         static $sym: $crate::ffi::data<$ty, true, false> = {
             fn init() -> *mut ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>> {
-                $(#[$extern_attr])*
-                unsafe extern $lang {
-                    #[link_name = $symbol]
-                    $(#[$attr])*
-                    safe static __stclc_ffi: ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>>;
-                }
-                (&raw const __stclc_ffi).cast_mut()
+                (unsafe { &raw const *$lib_name.get::<$ty>($symbol).unwrap() }) as *mut _
             }
             unsafe { $crate::ffi::data::new(init) }
         };
     };
 
     (
+        #[lib_name = $lib_name:ident]
         $(#[$extern_attr:meta])*
         extern $lang:literal {
             #[link_name = $symbol:literal]
@@ -61,21 +54,17 @@ macro_rules! __data_new {
             $(^$safety:ident)?;
         }
     ) => {
+        $(#[$attr])*
         #[allow(non_upper_case_globals)]
         static mut $sym: $crate::ffi::data<$ty, false, true> = {
             fn init() -> *mut ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>> {
-                $(#[$extern_attr])*
-                unsafe extern $lang {
-                    #[link_name = $symbol]
-                    $(#[$attr])*
-                    $($safety)? static mut __stclc_ffi: ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>>;
-                }
-                (&raw const __stclc_ffi).cast_mut()
+                (unsafe { &raw const *$lib_name.get::<$ty>($symbol).unwrap() }) as *mut _
             }
             unsafe { $crate::ffi::data::new(init) }
         };
     };
     (
+        #[lib_name = $lib_name:ident]
         $(#[$extern_attr:meta])*
         extern $lang:literal {
             #[link_name = $symbol:literal]
@@ -85,16 +74,11 @@ macro_rules! __data_new {
             $(^$safety:ident)?;
         }
     ) => {
+        $(#[$attr])*
         #[allow(non_upper_case_globals)]
         static $sym: $crate::ffi::data<$ty, false, false> = {
             fn init() -> *mut ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>> {
-                $(#[$extern_attr])*
-                unsafe extern $lang {
-                    #[link_name = $symbol]
-                    $(#[$attr])*
-                    $($safety)? static __stclc_ffi: ::core::cell::UnsafeCell<::core::mem::MaybeUninit<$ty>>;
-                }
-                (&raw const __stclc_ffi).cast_mut()
+                (unsafe { &raw const *$lib_name.get::<$ty>($symbol).unwrap() }) as *mut _
             }
             unsafe { $crate::ffi::data::new(init) }
         };

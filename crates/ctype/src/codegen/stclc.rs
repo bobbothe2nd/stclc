@@ -1,3 +1,5 @@
+use core::sync::atomic::{AtomicUsize, Ordering};
+
 use briny_proc::{
     _proc_macro2::{Delimiter, Group, Ident, Literal, Spacing, Span, TokenStream, TokenTree},
     tok::{ident, punct},
@@ -12,9 +14,118 @@ pub struct FfiItems {
     pub items: Box<[FfiItem]>,
 }
 
+#[cfg(feature = "dynamic-loading")]
+static MACRO_INVOCAIONS: AtomicUsize = AtomicUsize::new(0);
+
 impl FfiItems {
     pub fn to_tokens(&self) -> TokenStream {
         let mut out = self.attrs.clone();
+
+        #[cfg(feature = "dynamic-loading")]
+        let lib_name = {
+            let lib_num: usize = MACRO_INVOCAIONS.fetch_add(1, Ordering::Relaxed);
+            Ident::new(&format!("__stclc_LIB_{lib_num}"), Span::call_site())
+        };
+
+        #[cfg(feature = "dynamic-loading")]
+        {
+            use briny_proc::{error, try_stream};
+
+            let mut attr = TokenStream::new();
+            attr.extend([
+                ident("allow", Span::call_site()),
+                TokenTree::Group(Group::new(
+                    Delimiter::Parenthesis,
+                    TokenStream::from(ident("non_upper_case_globals", Span::call_site())),
+                )),
+            ]);
+
+            out.extend([
+                punct('#', Spacing::Alone, None),
+                TokenTree::Group(Group::new(Delimiter::Bracket, attr)),
+                ident("static", Span::call_site()),
+                TokenTree::Ident(lib_name.clone()),
+                punct(':', Spacing::Alone, None),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("stclc", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("sync", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("LazyLock", Span::call_site()),
+                punct('<', Spacing::Alone, None),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("stclc", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("_libloading", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("Library", Span::call_site()),
+                punct('>', Spacing::Alone, None),
+                punct('=', Spacing::Alone, None),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("stclc", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("sync", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("LazyLock", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("new", Span::call_site()),
+            ]);
+
+            let link_name = TokenTree::Literal(
+                try_stream!(
+                    self.link_name
+                        .as_ref()
+                        .ok_or_else(|| error!(Span::call_site(), "requires library name"))
+                )
+                .clone(),
+            );
+
+            let mut closure = TokenStream::new();
+
+            closure.extend([
+                punct('|', Spacing::Alone, None),
+                punct('|', Spacing::Alone, None),
+                ident("unsafe", Span::call_site()),
+            ]);
+
+            let mut lib_init = TokenStream::new();
+
+            lib_init.extend([
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("stclc", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("_libloading", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("Library", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("new", Span::call_site()),
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, link_name.into())),
+                punct('.', Spacing::Alone, None),
+                ident("unwrap", Span::call_site()),
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, TokenStream::new())),
+            ]);
+
+            closure.extend([TokenTree::Group(Group::new(Delimiter::Brace, lib_init))]);
+
+            out.extend([
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, closure)),
+                punct(';', Spacing::Alone, None),
+            ]);
+        }
 
         for item in &self.items {
             out.extend(item.to_tokens(
@@ -22,6 +133,7 @@ impl FfiItems {
                 self.abi.clone(),
                 &self.link_attrs,
                 self.has_link_name,
+                lib_name.clone(),
             ));
         }
 
@@ -51,10 +163,28 @@ impl FfiItem {
         abi: Literal,
         link_attrs: &TokenStream,
         has_link_name: bool,
+        #[cfg(feature = "dynamic-loading")] lib_name: Ident,
     ) -> TokenStream {
         match self {
-            Self::Func(func) => func.to_tokens(link_name, abi, link_attrs, has_link_name),
-            Self::Static(stc) => stc.to_tokens(link_name, abi, link_attrs, has_link_name),
+            Self::Func(func) => func.to_tokens(
+                #[cfg(not(feature = "dynamic-loading"))]
+                link_name,
+                abi,
+                #[cfg(not(feature = "dynamic-loading"))]
+                link_attrs,
+                #[cfg(not(feature = "dynamic-loading"))]
+                has_link_name,
+                #[cfg(feature = "dynamic-loading")]
+                lib_name,
+            ),
+            Self::Static(stc) => stc.to_tokens(
+                link_name,
+                abi,
+                link_attrs,
+                has_link_name,
+                #[cfg(feature = "dynamic-loading")]
+                lib_name,
+            ),
         }
     }
 }
@@ -71,10 +201,23 @@ impl Static {
         abi: Literal,
         link_attrs: &TokenStream,
         has_link_name: bool,
+        #[cfg(feature = "dynamic-loading")] lib_name: Ident,
     ) -> TokenStream {
         let mut out = TokenStream::new();
 
         let mut ffi = TokenStream::new();
+
+        #[cfg(feature = "dynamic-loading")]
+        {
+            ffi.extend([punct('#', Spacing::Alone, None)]);
+            let mut lib_attr = TokenStream::new();
+            lib_attr.extend([
+                ident("lib_name", Span::call_site()),
+                punct('=', Spacing::Alone, None),
+            ]);
+            lib_attr.extend([TokenTree::Ident(lib_name)]);
+            ffi.extend([TokenTree::Group(Group::new(Delimiter::Bracket, lib_attr))]);
+        }
 
         if !has_link_name {
             let mut link_attr = TokenStream::new();
@@ -87,27 +230,18 @@ impl Static {
             let mut link_attr_outer = TokenStream::new();
             link_attr_outer.extend([
                 ident("link", Span::call_site()),
-                TokenTree::Group(Group::new(
-                    Delimiter::Parenthesis,
-                    link_attr,
-                )),
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, link_attr)),
             ]);
 
             ffi.extend([
                 punct('#', Spacing::Alone, None),
-                TokenTree::Group(Group::new(
-                    Delimiter::Bracket,
-                    link_attr_outer,
-                )),
+                TokenTree::Group(Group::new(Delimiter::Bracket, link_attr_outer)),
             ]);
         }
 
         ffi.extend(link_attrs.clone());
 
-        ffi.extend([
-            ident("extern", Span::call_site()),
-            TokenTree::Literal(abi),
-        ]);
+        ffi.extend([ident("extern", Span::call_site()), TokenTree::Literal(abi)]);
 
         let mut declaration = TokenStream::new();
 
@@ -117,11 +251,7 @@ impl Static {
             .as_ref()
             .cloned()
             .map(TokenTree::Literal)
-            .unwrap_or_else(|| {
-                TokenTree::Literal(Literal::string(
-                    &self.item.name.to_string(),
-                ))
-            });
+            .unwrap_or_else(|| TokenTree::Literal(Literal::string(&self.item.name.to_string())));
 
         let mut link_attr = TokenStream::new();
         link_attr.extend([
@@ -132,10 +262,7 @@ impl Static {
 
         declaration.extend([
             punct('#', Spacing::Alone, None),
-            TokenTree::Group(Group::new(
-                Delimiter::Bracket,
-                link_attr,
-            )),
+            TokenTree::Group(Group::new(Delimiter::Bracket, link_attr)),
         ]);
 
         declaration.extend(self.item.ffi_attrs.clone());
@@ -151,12 +278,12 @@ impl Static {
         declaration.extend(self.ty.clone());
         declaration.extend([punct(';', Spacing::Alone, None)]);
 
-        let is_mut = self.item.prefix.clone().into_iter().any(
-            |token| matches!(
+        let is_mut = self.item.prefix.clone().into_iter().any(|token| {
+            matches!(
                 token,
                 TokenTree::Ident(ref id) if id == "mut"
-            ),
-        );
+            )
+        });
 
         if is_mut {
             declaration.extend([
@@ -176,16 +303,7 @@ impl Static {
 
         declaration.extend([punct(';', Spacing::Alone, None)]);
 
-        // eprintln!("parsed safe: {:?}", safe);
-        eprintln!("item safe: {:?}", self.item.safe);
-        eprintln!("generated declaration: {}", declaration);
-
-        ffi.extend([
-            TokenTree::Group(Group::new(
-                Delimiter::Brace,
-                declaration,
-            )),
-        ]);
+        ffi.extend([TokenTree::Group(Group::new(Delimiter::Brace, declaration))]);
 
         let mut invocation = TokenStream::new();
         invocation.extend([
@@ -196,10 +314,7 @@ impl Static {
             punct(':', Spacing::Alone, None),
             ident("__data_new", Span::call_site()),
             punct('!', Spacing::Alone, None),
-            TokenTree::Group(Group::new(
-                Delimiter::Brace,
-                ffi,
-            )),
+            TokenTree::Group(Group::new(Delimiter::Brace, ffi)),
         ]);
 
         out.extend(invocation);
@@ -219,10 +334,11 @@ pub struct Func {
 impl Func {
     pub fn to_tokens(
         &self,
-        link_name: Option<&Literal>,
+        #[cfg(not(feature = "dynamic-loading"))] link_name: Option<&Literal>,
         abi: Literal,
-        link_attrs: &TokenStream,
-        has_link_name: bool,
+        #[cfg(not(feature = "dynamic-loading"))] link_attrs: &TokenStream,
+        #[cfg(not(feature = "dynamic-loading"))] has_link_name: bool,
+        #[cfg(feature = "dynamic-loading")] lib_name: Ident,
     ) -> TokenStream {
         let mut out = TokenStream::new();
 
@@ -276,9 +392,130 @@ impl Func {
 
         #[cfg(feature = "dynamic-loading")]
         {
-            body.extend(self.gen_typ(arg_tys));
+            // fn $name($($args: $arg_ty),*) $(-> $ret)? {
+            //     type __stclc_func = unsafe extern $abi fn($($args: $arg_ty),*) $(-> $ret)?;
+            //     static __stclc_SYMBOL: ::stclc::sync::LazyLock<__stclc_func> = ::stclc::sync::LazyLock::new(|| unsafe {
+            //         *$lib_name.get::<__stclc_func>($name).unwrap()
+            //     });
+            //     unsafe {
+            //         (*__stclc_SYMBOL)($($arg),*)
+            //     }
+            // }
 
-            // TODO: generate lazy symbol resolution
+            body.extend(self.gen_typ(arg_tys, abi));
+
+            let symbol = self
+                .item
+                .link_name
+                .as_ref()
+                .cloned()
+                .unwrap_or_else(|| Literal::string(&self.item.name.to_string()));
+
+            let mut attr = TokenStream::new();
+            attr.extend([
+                ident("allow", Span::call_site()),
+                TokenTree::Group(Group::new(
+                    Delimiter::Parenthesis,
+                    TokenStream::from(ident("non_upper_case_globals", Span::call_site())),
+                )),
+            ]);
+
+            let mut symbol_decl = TokenStream::new();
+            symbol_decl.extend([
+                punct('#', Spacing::Alone, None),
+                TokenTree::Group(Group::new(Delimiter::Bracket, attr)),
+                ident("static", Span::call_site()),
+                ident("__stclc_SYMBOL", Span::call_site()),
+                punct(':', Spacing::Alone, None),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("stclc", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("sync", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("LazyLock", Span::call_site()),
+                punct('<', Spacing::Alone, None),
+                ident("__stclc_func", Span::call_site()),
+                punct('>', Spacing::Alone, None),
+                punct('=', Spacing::Alone, None),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("stclc", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("sync", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("LazyLock", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Alone, None),
+                ident("new", Span::call_site()),
+            ]);
+
+            let mut closure = TokenStream::new();
+
+            closure.extend([
+                punct('|', Spacing::Alone, None),
+                punct('|', Spacing::Alone, None),
+                ident("unsafe", Span::call_site()),
+            ]);
+
+            let mut initializer = TokenStream::new();
+
+            initializer.extend([
+                punct('*', Spacing::Alone, None),
+                TokenTree::Ident(lib_name),
+                punct('.', Spacing::Alone, None),
+                ident("get", Span::call_site()),
+                punct(':', Spacing::Joint, None),
+                punct(':', Spacing::Joint, None),
+                punct('<', Spacing::Alone, None),
+                ident("__stclc_func", Span::call_site()),
+                punct('>', Spacing::Alone, None),
+            ]);
+
+            initializer.extend([
+                TokenTree::Group(Group::new(
+                    Delimiter::Parenthesis,
+                    TokenStream::from(TokenTree::Literal(symbol)),
+                )),
+                punct('.', Spacing::Alone, None),
+                ident("unwrap", Span::call_site()),
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, TokenStream::new())),
+            ]);
+
+            closure.extend([TokenTree::Group(Group::new(Delimiter::Brace, initializer))]);
+
+            symbol_decl.extend([
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, closure)),
+                punct(';', Spacing::Alone, None),
+            ]);
+
+            body.extend(symbol_decl);
+
+            let mut invocation = TokenStream::new();
+
+            let mut dereference = TokenStream::new();
+            dereference.extend([
+                punct('*', Spacing::Alone, None),
+                ident("__stclc_SYMBOL", Span::call_site()),
+            ]);
+
+            invocation.extend([
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, dereference)),
+                TokenTree::Group(Group::new(Delimiter::Parenthesis, arg_names)),
+            ]);
+
+            let mut unsafe_block = TokenStream::new();
+
+            unsafe_block.extend([
+                ident("unsafe", Span::call_site()),
+                TokenTree::Group(Group::new(Delimiter::Brace, invocation)),
+            ]);
+
+            body.extend(unsafe_block);
         }
         #[cfg(not(feature = "dynamic-loading"))]
         {
@@ -327,7 +564,9 @@ impl Func {
                 .as_ref()
                 .cloned()
                 .map(TokenTree::Literal)
-                .unwrap_or(TokenTree::Literal(Literal::string(&self.item.name.to_string())));
+                .unwrap_or(TokenTree::Literal(Literal::string(
+                    &self.item.name.to_string(),
+                )));
 
             let mut link_attr = TokenStream::new();
             link_attr.extend([
@@ -383,19 +622,22 @@ impl Func {
     }
 
     #[cfg(feature = "dynamic-loading")]
-    fn gen_typ(&self, arg_tys: TokenStream) -> TokenStream {
+    fn gen_typ(&self, arg_tys: TokenStream, abi: Literal) -> TokenStream {
+        // type __stclc_func = unsafe extern $abi fn($arg_tys) $ret;
+
         let mut out = TokenStream::new();
 
         out.extend([
             ident("type", Span::call_site()),
-            ident("F", Span::call_site()),
+            ident("__stclc_func", Span::call_site()),
+            punct('=', Spacing::Alone, None),
+            ident("unsafe", Span::call_site()),
+            ident("extern", Span::call_site()),
+            TokenTree::Literal(abi),
+            ident("fn", Span::call_site()),
+            TokenTree::Group(Group::new(Delimiter::Parenthesis, arg_tys)),
         ]);
-        out.extend(self.generics.clone());
-        out.extend([punct('=', Spacing::Alone, None)]);
 
-        out.extend(self.item.prefix.clone());
-        out.extend([TokenTree::Ident(self.item.name.clone())]);
-        out.extend([TokenTree::Group(Group::new(Delimiter::Parenthesis, arg_tys))]);
         out.extend(self.ret.clone());
 
         out.extend([punct(';', Spacing::Alone, None)]);

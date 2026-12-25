@@ -5,11 +5,15 @@ use briny_proc::{
 };
 
 use crate::{
-    codegen::stclc::{FfiItem, FfiItems, Func, ItemInner, SearchHierarchy, Static}, parser::Parser,
+    codegen::stclc::{FfiItem, FfiItems, Func, ItemInner, SearchHierarchy, Static},
+    parser::Parser,
 };
 
 impl Parser {
-    pub fn parse_ffi_items(&mut self, mut link_name: Option<Literal>) -> Result<FfiItems, TokenStream> {
+    pub fn parse_ffi_items(
+        &mut self,
+        mut link_name: Option<Literal>,
+    ) -> Result<FfiItems, TokenStream> {
         let (link_attrs, attrs, has_link_name) = self.parse_attrs(&mut link_name)?;
 
         let mut items = Vec::new();
@@ -497,12 +501,14 @@ impl Parser {
         if matches!(self.peek_nth(n), Some(TokenTree::Ident(id)) if id == "pub") {
             n += 1;
 
-            if matches!(self.peek_nth(n), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis) {
+            if matches!(self.peek_nth(n), Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis)
+            {
                 n += 1;
             }
         }
 
-        if matches!(self.peek_nth(n), Some(TokenTree::Ident(id)) if id == "unsafe" || id == "safe") {
+        if matches!(self.peek_nth(n), Some(TokenTree::Ident(id)) if id == "unsafe" || id == "safe")
+        {
             n += 1;
         }
 

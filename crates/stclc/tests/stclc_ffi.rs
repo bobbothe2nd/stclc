@@ -1,20 +1,14 @@
-use stclc::{stclc, ctype};
+use stclc::{ctype, stclc};
 
-#[stclc(
-    library = "amdhip64",
-)]
+#[stclc(library = "amdhip64")]
 unsafe extern "C" {}
 
-#[stclc(
-    library = "amdhip64"
-)]
+#[stclc(library = "amdhip64")]
 unsafe extern "C" {
     fn hipInit(flags: core::ffi::c_uint) -> i32;
 }
 
-#[stclc(
-    library = "amdhip64",
-)]
+#[stclc(library = "amdhip64")]
 unsafe extern "C" {
     static mut THIS: u8;
     #[link_name = "hipInit"]
@@ -84,6 +78,7 @@ unsafe extern "C" {
     pub safe fn hipInit_link_name_explicit(flags: core::ffi::c_uint) -> i32;
 }
 
+#[cfg(not(feature = "dynamic-loading"))]
 #[stclc]
 #[link(wasm_import_module = "foo")]
 unsafe extern "C" {

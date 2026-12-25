@@ -3,8 +3,6 @@
 #[cfg(feature = "std")]
 extern crate std;
 
-mod link;
-
 /// Synchronization module is an implementation detail.
 #[doc(hidden)]
 pub mod sync;
@@ -15,3 +13,10 @@ pub mod sync;
 pub mod ffi;
 
 pub use ctype::{cdecl, ctype, stclc};
+
+/// Crate re-exports are an implementation detail.
+#[cfg(feature = "dynamic-loading")]
+#[doc(hidden)]
+pub mod _libloading {
+    pub use libloading::*;
+}
