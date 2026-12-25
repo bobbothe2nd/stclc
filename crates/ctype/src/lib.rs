@@ -23,7 +23,21 @@ pub fn cdecl(input: TokenStream) -> TokenStream {
 ///
 /// # Support
 ///
-/// `dynamic-loading` doesn't yet support `link_ordinal` on functions.
+/// Doesn't yet support `link_ordinal` on functions.
+///
+/// `dynamic-loading` does not yet support `wasm_import_module`.
+///
+/// # Examples
+///
+/// To link `hipInit` from ROCm HIP:
+///
+#[cfg_attr(feature = "dynamic-loading", doc = "```rust")]
+#[cfg_attr(not(feature = "dynamic-loading"), doc = "```no_run")]
+/// #[stclc::stclc(library = "amdhip64")]
+/// unsafe extern "C" {
+///     fn hipInit(flags: core::ffi::c_uint) -> i32;
+/// }
+/// ```
 #[cfg(feature = "stclc")]
 #[proc_macro_attribute]
 pub fn stclc(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -82,6 +96,7 @@ fn stclc_internal(attr: TokenStream2, item: TokenStream2) -> TokenStream2 {
 /// ```rust
 #[doc = include_str!("../docs/doctests.txt")]
 /// ```
+#[doc = include_str!("../README.md")]
 #[expect(dead_code)]
 fn doctests() {}
 

@@ -20,3 +20,8 @@ pub use ctype::{cdecl, ctype, stclc};
 pub mod _libloading {
     pub use libloading::*;
 }
+
+#[cfg(feature = "dynamic-loading")]
+#[doc = include_str!("../README.md")]
+#[expect(dead_code)]
+fn doctests() {}

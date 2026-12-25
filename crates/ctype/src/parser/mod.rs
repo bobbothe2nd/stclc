@@ -1,6 +1,6 @@
-use briny_proc::_proc_macro2::{
-    Delimiter, Group, Ident, Literal, Punct, Span, TokenStream, TokenTree,
-};
+use briny_proc::_proc_macro2::{Span, TokenStream, TokenTree};
+#[cfg(feature = "stclc")]
+use briny_proc::_proc_macro2::{Delimiter, Group, Ident, Literal, Punct};
 
 #[cfg(feature = "stclc")]
 pub mod stclc;
@@ -26,6 +26,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     pub fn remaining(&self) -> TokenStream {
         let mut out = TokenStream::new();
         out.extend(self.tokens.iter().skip(self.pos).cloned());
@@ -36,6 +37,7 @@ impl Parser {
         self.tokens.get(self.pos)
     }
 
+    #[cfg(feature = "stclc")]
     pub fn peek_nth(&self, n: usize) -> Option<&TokenTree> {
         self.tokens.get(self.pos + n)
     }
@@ -44,6 +46,7 @@ impl Parser {
         matches!(self.peek(), Some(TokenTree::Punct(tok)) if tok.as_char() == punct)
     }
 
+    #[cfg(feature = "stclc")]
     fn peek_ident(&self, expected: &str) -> bool {
         matches!(self.peek(), Some(TokenTree::Ident(ident)) if ident == expected)
     }
@@ -76,6 +79,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     pub fn expect_group(&mut self, delimiter: Delimiter) -> Result<Group, TokenStream> {
         if let Some(group) = self.eat_group(delimiter) {
             Ok(group)
@@ -91,6 +95,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     pub fn expect_ident(&mut self, expected: &str) -> Result<(), TokenStream> {
         if !self.ate_ident(expected) {
             Err(self.expect(expected))
@@ -99,6 +104,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     pub fn expect_punct(&mut self, expected: char) -> Result<(), TokenStream> {
         if !self.ate_punct(expected) {
             Err(self.expect(&format!("{expected}")))
@@ -107,6 +113,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     fn eat_lit(&mut self) -> Option<Literal> {
         match self.peek() {
             Some(TokenTree::Literal(lit)) => {
@@ -118,6 +125,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     fn eat_group(&mut self, delimiter: Delimiter) -> Option<Group> {
         match self.peek() {
             Some(TokenTree::Group(group)) if group.delimiter() == delimiter => {
@@ -129,6 +137,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     fn eat_ident(&mut self, expected: &str) -> Option<Ident> {
         match self.peek() {
             Some(TokenTree::Ident(ident)) if ident == expected => {
@@ -141,6 +150,7 @@ impl Parser {
         }
     }
 
+    #[cfg(feature = "stclc")]
     fn eat_punct(&mut self, expected: char) -> Option<Punct> {
         match self.peek() {
             Some(TokenTree::Punct(punct)) if punct.as_char() == expected => {

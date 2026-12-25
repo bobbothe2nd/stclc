@@ -18,7 +18,7 @@
 
 ## Declarators
 
-[ ] Named identifiers
+[x] Named identifiers
 [x] Abstract declarators
 [x] Pointers
 [x] Pointer qualifiers

@@ -2,6 +2,10 @@
 name = "ctype"
 version = "0.1.0"
 edition = "2024"
+description = "Translation of C types to Rust via macros"
+license = "MIT"
+repository = "https://github.com/bobbothe2nd/stclc"
+documentation = "https://docs.rs/crate/ctype"
 
 [lib]
 proc-macro = true
@@ -13,8 +17,6 @@ version = "0.1.1"
 path = "../stclc"
 
 [features]
-default = ["stclc"]
-
 c_atomic = ["stclc/c_atomic"]
 stclc = []
-dynamic-loading = []
+dynamic-loading = ["stclc/dynamic-loading"]

@@ -1,3 +1,4 @@
+#[cfg(feature = "dynamic-loading")]
 use core::sync::atomic::{AtomicUsize, Ordering};
 
 use briny_proc::{
@@ -133,6 +134,7 @@ impl FfiItems {
                 self.abi.clone(),
                 &self.link_attrs,
                 self.has_link_name,
+                #[cfg(feature = "dynamic-loading")]
                 lib_name.clone(),
             ));
         }

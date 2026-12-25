@@ -2,6 +2,13 @@
 name = "stclc"
 version = "0.1.0"
 edition = "2024"
+description = "StaTiC Linking for C bindings"
+license = "MIT"
+repository = "https://github.com/bobbothe2nd/stclc"
+documentation = "https://docs.rs/crate/stclc"
+
+[package.metadata.docs.rs]
+features = ["dynamic-loading"]
 
 [dependencies.libloading]
 version = "0.9.1"
@@ -14,8 +21,11 @@ features = ["stclc"]
 path = "../ctype"
 
 [features]
-default = ["dynamic-loading"]
 std = ["libloading?/std"]
 c_atomic = ["ctype/c_atomic"]
 c_long_double = []
 dynamic-loading = ["dep:libloading", "ctype/dynamic-loading"]
+
+[[test]]
+name = "stclc_ffi"
+required-features = ["dynamic-loading"]

@@ -13,7 +13,7 @@ fn basic_function() {
     let func = parse_func("fn foo();").unwrap();
 
     assert_eq!(func.item.visibility.to_string(), "");
-    assert_eq!(func.item.prefix.to_string(), "fn");
+    assert_eq!(func.item.prefix.to_string(), "unsafe fn");
     assert_eq!(func.item.name.to_string(), "foo");
     assert_eq!(func.generics.to_string(), "");
     assert!(func.arg_names.is_empty());
@@ -46,24 +46,17 @@ fn unsafe_function() {
 }
 
 #[test]
-fn extern_function() {
-    let func = parse_func("extern \"C\" fn foo();").unwrap();
-
-    assert_eq!(func.item.prefix.to_string(), "extern \"C\" fn");
-}
-
-#[test]
 fn async_function() {
     let func = parse_func("async fn foo();").unwrap();
 
-    assert_eq!(func.item.prefix.to_string(), "async fn");
+    assert_eq!(func.item.prefix.to_string(), "async unsafe fn");
 }
 
 #[test]
 fn const_function() {
     let func = parse_func("const fn foo();").unwrap();
 
-    assert_eq!(func.item.prefix.to_string(), "const fn");
+    assert_eq!(func.item.prefix.to_string(), "const unsafe fn");
 }
 
 #[test]
@@ -113,12 +106,12 @@ fn generic_function_with_where_clause() {
 #[test]
 fn complex_function() {
     let func = parse_func(
-        "pub unsafe extern \"C\" fn foo<T: Clone>(a: T, b: *const T) -> *mut T where T: Send;",
+        "pub unsafe fn foo<T: Clone>(a: T, b: *const T) -> *mut T where T: Send;",
     )
     .unwrap();
 
     assert_eq!(func.item.visibility.to_string(), "pub");
-    assert_eq!(func.item.prefix.to_string(), "unsafe extern \"C\" fn");
+    assert_eq!(func.item.prefix.to_string(), "unsafe fn");
     assert_eq!(func.item.name.to_string(), "foo");
     assert_eq!(func.generics.to_string(), "< T : Clone >");
     assert_eq!(func.ret.to_string(), "-> * mut T");
